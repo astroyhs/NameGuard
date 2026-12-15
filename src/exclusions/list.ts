@@ -3,7 +3,7 @@ import { isSupportedRule, type StoredExclusionRule } from './types';
 
 const description = {
 	name: 'Allow duplicate names matching any of these patterns.',
-	desc: 'Patterns are saved but not yet applied. Allowing duplicate names may cause Obsidian to rewrite existing links.',
+	desc: 'Allowing duplicate names may cause Obsidian to rewrite existing links.',
 };
 
 function patternRow(rule: StoredExclusionRule, edit: () => void, remove: () => void) {

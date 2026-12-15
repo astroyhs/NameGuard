@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { createExclusionMatcher } from '../src/exclusions/matcher';
-import { shouldBlockCreate } from '../src/uniqueness';
+import { shouldBlockCreate, shouldBlockRename } from '../src/uniqueness';
 
 test.each([
 	['index', 'Projects/INDEX.md', true],
@@ -18,14 +18,52 @@ test.each([
 	['.hidden', 'Notes/.hidden', true],
 	['*.tar', 'archive.tar.gz', true],
 ] as const)('pattern %s against the basename of %s', (pattern, path, expected) => {
-	const { basename } = shouldBlockCreate(path, {
+	const ctx = {
 		enabled: true,
 		onlyInShortestMode: true,
 		markdownOnly: false,
 		linkFormat: 'shortest',
-		isExcluded: () => false,
-		basenameExists: () => false,
+		isExcluded: createExclusionMatcher([{ type: 'wildcard', pattern }]),
+		basenameExists: vi.fn(() => true),
+	};
+	expect(shouldBlockCreate(path, ctx).block).toBe(!expected);
+	expect(shouldBlockRename('Original', path, ctx).block).toBe(!expected);
+	expect(ctx.basenameExists).toHaveBeenCalledTimes(expected ? 0 : 2);
+});
+
+test('a rename from an excluded name still checks the destination', () => {
+	const ctx = {
+		enabled: true,
+		onlyInShortestMode: true,
+		markdownOnly: true,
+		linkFormat: 'shortest',
+		isExcluded: createExclusionMatcher([{ type: 'wildcard', pattern: 'index' }]),
+		basenameExists: vi.fn(() => true),
+	};
+	expect(shouldBlockRename('index', 'Notes/Design.md', ctx)).toEqual({
+		block: true,
+		basename: 'Design',
 	});
-	const matches = createExclusionMatcher([{ type: 'wildcard', pattern }]);
-	expect(matches(basename)).toBe(expected);
+	expect(ctx.basenameExists).toHaveBeenCalledWith('Design');
+});
+
+test('link format, file type and unchanged moves bypass both checks', () => {
+	const ctx = {
+		enabled: true,
+		onlyInShortestMode: true,
+		markdownOnly: true,
+		linkFormat: 'shortest',
+		isExcluded: vi.fn(() => false),
+		basenameExists: vi.fn(() => true),
+	};
+	for (const [path, linkFormat] of [
+		['A.md', 'relative'],
+		['A.png', 'shortest'],
+	] as const) {
+		expect(shouldBlockCreate(path, { ...ctx, linkFormat }).block).toBe(false);
+		expect(shouldBlockRename('B', path, { ...ctx, linkFormat }).block).toBe(false);
+	}
+	expect(shouldBlockRename('A', 'Archive/a.md', ctx).block).toBe(false);
+	expect(ctx.isExcluded).not.toHaveBeenCalled();
+	expect(ctx.basenameExists).not.toHaveBeenCalled();
 });
