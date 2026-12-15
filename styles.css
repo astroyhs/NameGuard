@@ -1,3 +1,9 @@
+.name-guard-pattern-error:not(:empty) {
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+	margin-bottom: var(--size-4-2);
+}
+
 .name-guard-pattern-field {
 	display: grid;
 	gap: var(--size-4-2);

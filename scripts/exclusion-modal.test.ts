@@ -2,7 +2,8 @@ import { expect, test, vi } from 'vitest';
 import { ExclusionEditModal } from '../src/exclusions/edit-modal';
 
 const ui = vi.hoisted(() => ({
-	draft: { value: '', readOnly: false, focus: vi.fn() },
+	draft: { value: '', readOnly: false, focus: vi.fn(), setAttribute: vi.fn() },
+	error: { textContent: '', id: 'error' },
 	buttons: new Map(),
 	events: new Map(),
 	close: vi.fn(),
@@ -12,7 +13,8 @@ vi.mock('obsidian', () => ({
 	Modal: class {
 		contentEl = {
 			createEl: () => ({ createSpan: vi.fn(), createEl: () => ui.draft }),
-			createDiv: () => ({ appendText: vi.fn(), createDiv: vi.fn() }),
+			createDiv: ({ cls }) =>
+				cls === 'name-guard-pattern-error' ? ui.error : { appendText: vi.fn(), createDiv: vi.fn() },
 		};
 		setTitle() {}
 		close() {
@@ -70,6 +72,26 @@ test('the editor keeps the exact draft on failure and closes only after a succes
 	await submit.click();
 	expect(save).toHaveBeenLastCalledWith({ type: 'wildcard', pattern: 'Draft*' });
 	expect(ui.close).toHaveBeenCalledTimes(1);
+});
+
+test('inline errors explain invalid patterns and clear after correction', () => {
+	const rules = [{ type: 'wildcard', pattern: 'index' }];
+	new ExclusionEditModal({}, vi.fn(), () => rules).onOpen();
+	expect(ui.draft.setAttribute).toHaveBeenCalledWith('aria-describedby', ui.error.id);
+	for (const [value, message] of [
+		[' ** ', 'This pattern matches all names and would disable duplicate protection.'],
+		[' INDEX ', 'This pattern already exists.'],
+		['index*', ''],
+		[' ', ''],
+	]) {
+		ui.draft.value = value;
+		ui.events.get('input')();
+		expect(ui.error.textContent).toBe(message);
+		expect(ui.draft.setAttribute).toHaveBeenLastCalledWith(
+			'aria-invalid',
+			String(Boolean(message)),
+		);
+	}
 });
 
 test('Save validates additions on input and rechecks the latest rules on submit', async () => {

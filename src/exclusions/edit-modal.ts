@@ -2,6 +2,8 @@ import { ButtonComponent, Component, Modal, type App } from 'obsidian';
 import type { ExclusionRule, StoredExclusionRule } from './types';
 import { validatePattern } from './validation';
 
+let nextErrorId = 0;
+
 export class ExclusionEditModal extends Modal {
 	private readonly events = new Component();
 	private saving = false;
@@ -24,6 +26,11 @@ export class ExclusionEditModal extends Modal {
 		const draft = label.createEl('input', { type: 'text' });
 		draft.value = this.rule?.pattern ?? '';
 		const validate = () => validatePattern(draft.value, this.getRules(), this.rule);
+		const error = this.contentEl.createDiv({
+			cls: 'name-guard-pattern-error',
+			attr: { id: `name-guard-pattern-error-${++nextErrorId}`, 'aria-live': 'polite' },
+		});
+		draft.setAttribute('aria-describedby', error.id);
 
 		const help = this.contentEl.createDiv({ cls: 'setting-item-description' });
 		help.appendText(
@@ -57,6 +64,14 @@ export class ExclusionEditModal extends Modal {
 			draft.readOnly = this.saving;
 			cancel.setDisabled(this.saving);
 			const result = validate();
+			let message = '';
+			if (result.error === 'matches-all') {
+				message = 'This pattern matches all names and would disable duplicate protection.';
+			} else if (result.error === 'duplicate') {
+				message = 'This pattern already exists.';
+			}
+			if (error.textContent !== message) error.textContent = message;
+			draft.setAttribute('aria-invalid', String(Boolean(message)));
 			save.setDisabled(this.saving || 'error' in result);
 			return result;
 		};

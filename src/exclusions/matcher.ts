@@ -1,4 +1,5 @@
 import { isSupportedRule, type StoredExclusionRule } from './types';
+import { validateWildcard } from './validation';
 
 type Matcher = (basename: string) => boolean;
 
@@ -24,11 +25,13 @@ function compileWildcard(pattern: string): Matcher {
 
 /** Accept the guard's basename directly: dots remaining after extension removal are literal. */
 export function createExclusionMatcher(rules: readonly StoredExclusionRule[]): Matcher {
-	const matchers = rules
-		.filter(isSupportedRule)
-		.map(({ pattern }) => pattern.trim().toLowerCase())
-		.filter((pattern) => /[^*]/.test(pattern))
-		.map(compileWildcard);
+	const patterns = new Set<string>();
+	for (const rule of rules) {
+		if (!isSupportedRule(rule)) continue;
+		const result = validateWildcard(rule.pattern);
+		if (!('error' in result)) patterns.add(result.pattern.toLowerCase());
+	}
+	const matchers = Array.from(patterns, compileWildcard);
 
 	return (basename) => {
 		const name = basename.toLowerCase();

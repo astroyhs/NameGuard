@@ -1,6 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from 'vitest';
 import { loadNameGuardSettings } from '../src/settings-data';
+import { createExclusionMatcher } from '../src/exclusions/matcher';
+
+test('only valid wildcard rules affect matching after loading mixed settings', () => {
+	const exclusions = [
+		{ type: 'wildcard', pattern: '  ' },
+		{ type: 'wildcard', pattern: ' ** ' },
+		{ type: 'regex', pattern: 'other*' },
+		{ type: 'wildcard', pattern: ' Index ' },
+		{ type: 'wildcard', pattern: 'index' },
+	];
+	const settings = loadNameGuardSettings({ exclusions });
+	const matches = createExclusionMatcher(settings.exclusions);
+	expect(matches('INDEX')).toBe(true);
+	expect(matches('other')).toBe(false);
+	expect(matches('')).toBe(false);
+	expect(settings.exclusions).toEqual(exclusions);
+});
 
 test('settings tab exposes declarative definitions with a fallback renderer', () => {
 	const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
