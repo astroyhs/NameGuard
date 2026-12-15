@@ -1,5 +1,6 @@
 import { PluginSettingTab, Setting, type App, type SettingDefinitionItem } from 'obsidian';
 import NameGuardPlugin from './main';
+import { defineExclusionList, displayExclusionList } from './exclusions/list';
 import { DEFAULT_SETTINGS, type NameGuardPluginSettings } from './settings-data';
 
 type BooleanSettingKey = {
@@ -35,8 +36,9 @@ export class NameGuardSettingTab extends PluginSettingTab {
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem<keyof NameGuardPluginSettings>[] {
-		return TOGGLES.map(
-			(toggle): SettingDefinitionItem<keyof NameGuardPluginSettings> => ({
+		const items: SettingDefinitionItem<keyof NameGuardPluginSettings>[] = [];
+		for (const toggle of TOGGLES) {
+			items.push({
 				name: toggle.name,
 				desc: toggle.desc,
 				control: {
@@ -44,8 +46,10 @@ export class NameGuardSettingTab extends PluginSettingTab {
 					key: toggle.key,
 					defaultValue: DEFAULT_SETTINGS[toggle.key],
 				},
-			}),
-		);
+			});
+		}
+		items.push(defineExclusionList());
+		return items;
 	}
 
 	display(): void {
@@ -64,5 +68,6 @@ export class NameGuardSettingTab extends PluginSettingTab {
 					}),
 				);
 		}
+		displayExclusionList(containerEl);
 	}
 }
