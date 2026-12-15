@@ -30,7 +30,35 @@ test('stored settings cannot override hidden controls', () => {
 	expect(source).not.toContain('Object.assign');
 	expect(settings).toEqual({
 		markdownOnly: false,
+		exclusions: [],
 		showReleaseNotes: false,
 		previousRelease: '0.0.2',
 	});
+});
+
+test('upgrading legacy settings keeps existing values without adding sample rules', () => {
+	const legacy = { markdownOnly: false, showReleaseNotes: false, previousRelease: '0.0.5' };
+	const settings = loadNameGuardSettings(legacy);
+	expect(settings).toEqual({ ...legacy, exclusions: [] });
+	expect(legacy).not.toHaveProperty('exclusions');
+	settings.exclusions.push({ type: 'wildcard', pattern: 'index' });
+	expect(loadNameGuardSettings(legacy).exclusions).toEqual([]);
+	expect(loadNameGuardSettings(null).exclusions).toEqual([]);
+});
+
+test('malformed exclusions do not prevent loading valid rules', () => {
+	const rule = { type: 'wildcard', pattern: 'Untitled*' };
+	const load = (exclusions: unknown) =>
+		loadNameGuardSettings(JSON.parse(JSON.stringify({ exclusions }))).exclusions;
+	expect(load('invalid')).toEqual([]);
+	expect(load([null, {}, { type: 'wildcard', pattern: 1 }, rule])).toEqual([rule]);
+});
+
+test('a settings round trip preserves unknown rule types and additional fields', () => {
+	const exclusions = [
+		{ type: 'wildcard', pattern: 'index', enabled: false },
+		{ type: 'regex', pattern: '^Daily', flags: 'i' },
+	];
+	const saved = JSON.stringify(loadNameGuardSettings({ exclusions }));
+	expect(loadNameGuardSettings(JSON.parse(saved)).exclusions).toEqual(exclusions);
 });
