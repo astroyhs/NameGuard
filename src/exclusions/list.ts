@@ -23,7 +23,7 @@ function patternRow({ pattern }: ExclusionRule) {
 		render(row: Setting) {
 			row.nameEl.addClass('name-guard-pattern');
 			for (const [icon, action] of [
-				['pencil', 'Edit'],
+				['pen-line', 'Edit'],
 				['trash-2', 'Delete'],
 			] as const) {
 				row.addExtraButton((button) => {
