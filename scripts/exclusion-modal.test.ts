@@ -74,24 +74,32 @@ test('the editor keeps the exact draft on failure and closes only after a succes
 	expect(ui.close).toHaveBeenCalledTimes(1);
 });
 
-test('inline errors explain invalid patterns and clear after correction', () => {
+test('inline errors clear after correction and only the corrected pattern is saved', async () => {
 	const rules = [{ type: 'wildcard', pattern: 'index' }];
-	new ExclusionEditModal({}, vi.fn(), () => rules).onOpen();
+	const save = vi.fn().mockResolvedValue(true);
+	new ExclusionEditModal({}, save, () => rules).onOpen();
+	const submit = ui.buttons.get('Save');
 	expect(ui.draft.setAttribute).toHaveBeenCalledWith('aria-describedby', ui.error.id);
-	for (const [value, message] of [
-		[' ** ', 'This pattern matches all names and would disable duplicate protection.'],
-		[' INDEX ', 'This pattern already exists.'],
-		['index*', ''],
-		[' ', ''],
-	]) {
+	for (const [value, message, disabled] of [
+		[' ** ', 'This pattern matches all names and would disable duplicate protection.', true],
+		['*-draft', '', false],
+		[' INDEX ', 'This pattern already exists.', true],
+		[' ', '', true],
+		[' index* ', '', false],
+	] as const) {
 		ui.draft.value = value;
 		ui.events.get('input')();
 		expect(ui.error.textContent).toBe(message);
+		expect(submit.disabled).toBe(disabled);
+		if (disabled) await submit.click();
 		expect(ui.draft.setAttribute).toHaveBeenLastCalledWith(
 			'aria-invalid',
 			String(Boolean(message)),
 		);
 	}
+	await submit.click();
+	expect(save).toHaveBeenCalledTimes(1);
+	expect(save).toHaveBeenCalledWith({ type: 'wildcard', pattern: 'index*' });
 });
 
 test('Save validates additions on input and rechecks the latest rules on submit', async () => {
