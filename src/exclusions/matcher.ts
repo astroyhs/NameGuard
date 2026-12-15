@@ -51,7 +51,7 @@ if (import.meta.vitest) {
 			['README.md', 'README', false],
 			['[x]+(a)?', '[x]+(a)?', true],
 			['a?b', 'acb', false],
-			['議事録**A*B*', '議事録ab', true],
+			['A*B*', 'ab', true],
 			['*a*b*', 'before-after', false],
 			['abc*bc', 'abc', false],
 			['*ab*bc', 'abc', false],
@@ -59,6 +59,19 @@ if (import.meta.vitest) {
 		] as const)('matches %s against %s', (pattern, basename, expected) => {
 			const matches = createExclusionMatcher([{ type: 'wildcard', pattern }]);
 			expect(matches(basename)).toBe(expected);
+		});
+
+		it('matches Chinese text with a single wildcard', () => {
+			const matches = createExclusionMatcher([{ type: 'wildcard', pattern: '会议纪要*草稿' }]);
+			expect(matches('会议纪要项目讨论草稿')).toBe(true);
+			expect(matches('会议纪要项目讨论正式版')).toBe(false);
+		});
+
+		it('treats consecutive wildcards as one wildcard', () => {
+			const matches = createExclusionMatcher([{ type: 'wildcard', pattern: 'meeting-**-draft' }]);
+			expect(matches('meeting--draft')).toBe(true);
+			expect(matches('meeting-2026-draft')).toBe(true);
+			expect(matches('meeting-draft')).toBe(false);
 		});
 
 		it('matches any supported rule and ignores unsupported types', () => {
