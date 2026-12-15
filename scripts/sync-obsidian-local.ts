@@ -98,7 +98,28 @@ if (shouldInstall) {
 	runObsidianCommand(['plugin:enable', `id=${pluginId}`]);
 }
 
-runObsidianCommand(['plugin:reload', `id=${pluginId}`]);
+// On Windows Bun resolves "obsidian" to the GUI executable, which can exit
+// with 255 on reload. PowerShell can invoke the bundled .com CLI directly.
+const executable = process.platform === 'win32' ? Bun.which('obsidian') : null;
+const cli = executable && path.join(path.dirname(executable), 'Obsidian.com');
+if (cli && existsSync(cli)) {
+	execFileSync(
+		'powershell.exe',
+		[
+			'-NoProfile',
+			'-NonInteractive',
+			'-Command',
+			'& $env:OBSIDIAN_CLI_PATH plugin:reload "id=$env:OBSIDIAN_PLUGIN_ID"; exit $LASTEXITCODE',
+		],
+		{
+			env: { ...process.env, OBSIDIAN_CLI_PATH: cli, OBSIDIAN_PLUGIN_ID: pluginId },
+			windowsHide: true,
+			stdio: 'inherit',
+		},
+	);
+} else {
+	runObsidianCommand(['plugin:reload', `id=${pluginId}`]);
+}
 
 if (shouldInstall) {
 	console.log(`[obsidian-sync] Installed plugin ${pluginId} into ${pluginDir} and reloaded it.`);
