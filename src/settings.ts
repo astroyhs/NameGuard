@@ -1,6 +1,13 @@
-import { PluginSettingTab, Setting, type App, type SettingDefinitionItem } from 'obsidian';
+import {
+	PluginSettingTab,
+	Setting,
+	requireApiVersion,
+	type App,
+	type SettingDefinitionItem,
+} from 'obsidian';
 import NameGuardPlugin from './main';
-import { defineExclusionList, displayExclusionList } from './exclusions/list';
+import { defineExclusionList, displayExclusionList, SAMPLE_EXCLUSIONS } from './exclusions/list';
+import { ExclusionEditModal } from './exclusions/edit-modal';
 import { DEFAULT_SETTINGS, type NameGuardPluginSettings } from './settings-data';
 
 type BooleanSettingKey = {
@@ -29,10 +36,27 @@ const TOGGLES: ToggleDefinition[] = [
 
 export class NameGuardSettingTab extends PluginSettingTab {
 	plugin: NameGuardPlugin;
+	private readonly exclusions = [...SAMPLE_EXCLUSIONS];
 
 	constructor(app: App, plugin: NameGuardPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
+	}
+
+	private exclusionList() {
+		return defineExclusionList(this.exclusions, (index) => {
+			const current = index === undefined ? undefined : this.exclusions[index];
+			new ExclusionEditModal(
+				this.app,
+				(rule) => {
+					if (index === undefined) this.exclusions.push(rule);
+					else this.exclusions[index] = rule;
+					if (requireApiVersion('1.13.0')) this.update();
+					else this.renderLegacySettings();
+				},
+				current,
+			).open();
+		});
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem<keyof NameGuardPluginSettings>[] {
@@ -48,11 +72,15 @@ export class NameGuardSettingTab extends PluginSettingTab {
 				},
 			});
 		}
-		items.push(defineExclusionList(this.app));
+		items.push(this.exclusionList());
 		return items;
 	}
 
 	display(): void {
+		this.renderLegacySettings();
+	}
+
+	private renderLegacySettings(): void {
 		const { containerEl } = this;
 
 		containerEl.empty();
@@ -68,6 +96,6 @@ export class NameGuardSettingTab extends PluginSettingTab {
 					}),
 				);
 		}
-		displayExclusionList(containerEl, this.app);
+		displayExclusionList(containerEl, this.exclusionList());
 	}
 }

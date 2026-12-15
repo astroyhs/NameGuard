@@ -1,15 +1,19 @@
-import { ButtonComponent, Modal, type App } from 'obsidian';
+import { ButtonComponent, Component, Modal, type App } from 'obsidian';
 import type { ExclusionRule } from './types';
 
 export class ExclusionEditModal extends Modal {
+	private readonly events = new Component();
+
 	constructor(
 		app: App,
+		private readonly onSave: (rule: ExclusionRule) => void,
 		private readonly rule?: ExclusionRule,
 	) {
 		super(app);
 	}
 
 	onOpen(): void {
+		this.events.load();
 		this.setTitle(this.rule ? 'Edit excluded name pattern' : 'Add excluded name pattern');
 		const label = this.contentEl.createEl('label', { cls: 'name-guard-pattern-field' });
 		label.createSpan({ text: 'Pattern' });
@@ -25,12 +29,34 @@ export class ExclusionEditModal extends Modal {
 
 		const actions = this.contentEl.createDiv({ cls: 'modal-button-container' });
 		new ButtonComponent(actions).setButtonText('Cancel').onClick(() => this.close());
-		new ButtonComponent(actions).setButtonText('Save').setCta().setDisabled(true);
+		const save = new ButtonComponent(actions)
+			.setButtonText('Save')
+			.setCta()
+			.onClick(() => {
+				const pattern = draft.value.trim();
+				if (!pattern || pattern === this.rule?.pattern) return;
+				this.onSave({ type: 'wildcard', pattern });
+				this.close();
+			});
+		const updateSave = () => {
+			const pattern = draft.value.trim();
+			save.setDisabled(!pattern || pattern === this.rule?.pattern);
+		};
+		updateSave();
+		this.events.registerDomEvent(draft, 'input', updateSave);
+		this.events.registerDomEvent(draft, 'keydown', (event) => {
+			if (event.key !== 'Enter' || event.isComposing) return;
+			// eslint-disable-next-line @typescript-eslint/no-deprecated -- Some IMEs clear isComposing before the final keydown.
+			if (event.keyCode === 229) return;
+			event.preventDefault();
+			if (!event.repeat) save.buttonEl.click();
+		});
 
 		draft.focus();
 	}
 
 	onClose(): void {
+		this.events.unload();
 		this.contentEl.empty();
 	}
 }
