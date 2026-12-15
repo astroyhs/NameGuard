@@ -83,6 +83,7 @@ export class NameGuardSettingTab extends PluginSettingTab {
 						else next[index] = { ...current, ...rule };
 						return this.saveExclusions(next);
 					},
+					() => this.plugin.settings.exclusions,
 					current,
 				).open();
 			},

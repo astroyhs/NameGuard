@@ -44,8 +44,9 @@ vi.mock('obsidian', () => ({
 }));
 
 test('the editor keeps the exact draft on failure and closes only after a successful retry', async () => {
+	ui.close.mockClear();
 	const save = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-	const modal = new ExclusionEditModal({}, save);
+	const modal = new ExclusionEditModal({}, save, () => []);
 	modal.onOpen();
 	const submit = ui.buttons.get('Save');
 	const cancel = ui.buttons.get('Cancel');
@@ -69,4 +70,50 @@ test('the editor keeps the exact draft on failure and closes only after a succes
 	await submit.click();
 	expect(save).toHaveBeenLastCalledWith({ type: 'wildcard', pattern: 'Draft*' });
 	expect(ui.close).toHaveBeenCalledTimes(1);
+});
+
+test('Save validates additions on input and rechecks the latest rules on submit', async () => {
+	const rules = [{ type: 'wildcard', pattern: ' Index ' }];
+	const save = vi.fn();
+	new ExclusionEditModal({}, save, () => rules).onOpen();
+	const submit = ui.buttons.get('Save');
+	expect(submit.disabled).toBe(true);
+	for (const value of ['   ', '*', ' ** ', ' INDEX ']) {
+		ui.draft.value = value;
+		ui.events.get('input')();
+		expect(submit.disabled).toBe(true);
+		await submit.click();
+	}
+	ui.draft.value = ' * * ';
+	ui.events.get('input')();
+	expect(submit.disabled).toBe(false);
+	rules.push({ type: 'wildcard', pattern: '* *' });
+	await submit.click();
+	expect(submit.disabled).toBe(true);
+	expect(save).not.toHaveBeenCalled();
+});
+
+test('editing skips only the current wildcard and preserves case and internal spaces', async () => {
+	const current = { type: 'wildcard', pattern: 'index' };
+	const rules = [
+		current,
+		{ type: 'wildcard', pattern: 'README' },
+		{ type: 'regex', pattern: 'A B' },
+	];
+	const save = vi.fn().mockResolvedValue(true);
+	new ExclusionEditModal({}, save, () => rules, current).onOpen();
+	const submit = ui.buttons.get('Save');
+	expect(submit.disabled).toBe(true);
+	for (const [value, disabled] of [
+		[' index ', true],
+		['INDEX', false],
+		['readme', true],
+		[' A B ', false],
+	]) {
+		ui.draft.value = value;
+		ui.events.get('input')();
+		expect(submit.disabled).toBe(disabled);
+	}
+	await submit.click();
+	expect(save).toHaveBeenCalledWith({ type: 'wildcard', pattern: 'A B' });
 });

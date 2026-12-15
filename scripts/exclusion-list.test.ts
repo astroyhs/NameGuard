@@ -15,7 +15,7 @@ vi.mock('obsidian', () => ({
 
 vi.mock('../src/exclusions/edit-modal', () => ({
 	ExclusionEditModal: class {
-		constructor(_app, save, rule) {
+		constructor(_app, save, _getRules, rule) {
 			this.open = () => openEditor(save, rule);
 		}
 	},

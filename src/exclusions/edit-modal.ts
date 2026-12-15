@@ -1,5 +1,6 @@
 import { ButtonComponent, Component, Modal, type App } from 'obsidian';
-import type { ExclusionRule } from './types';
+import type { ExclusionRule, StoredExclusionRule } from './types';
+import { validatePattern } from './validation';
 
 export class ExclusionEditModal extends Modal {
 	private readonly events = new Component();
@@ -8,6 +9,7 @@ export class ExclusionEditModal extends Modal {
 	constructor(
 		app: App,
 		private readonly onSave: (rule: ExclusionRule) => Promise<boolean>,
+		private readonly getRules: () => readonly StoredExclusionRule[],
 		private readonly rule?: ExclusionRule,
 	) {
 		super(app);
@@ -21,6 +23,7 @@ export class ExclusionEditModal extends Modal {
 		// Keep the draft in the input until Save. Closing discards it with the modal content.
 		const draft = label.createEl('input', { type: 'text' });
 		draft.value = this.rule?.pattern ?? '';
+		const validate = () => validatePattern(draft.value, this.getRules(), this.rule);
 
 		const help = this.contentEl.createDiv({ cls: 'setting-item-description' });
 		help.appendText(
@@ -34,13 +37,13 @@ export class ExclusionEditModal extends Modal {
 			.setButtonText('Save')
 			.setCta()
 			.onClick(async () => {
-				const pattern = draft.value.trim();
-				if (this.saving || !pattern || pattern === this.rule?.pattern) return;
+				const result = updateControls();
+				if (this.saving || 'error' in result) return;
 				this.saving = true;
 				updateControls();
 				let saved = false;
 				try {
-					saved = await this.onSave({ type: 'wildcard', pattern });
+					saved = await this.onSave({ type: 'wildcard', pattern: result.pattern });
 				} finally {
 					this.saving = false;
 					if (!saved) {
@@ -51,10 +54,11 @@ export class ExclusionEditModal extends Modal {
 				if (saved) this.close();
 			});
 		const updateControls = () => {
-			const pattern = draft.value.trim();
 			draft.readOnly = this.saving;
 			cancel.setDisabled(this.saving);
-			save.setDisabled(this.saving || !pattern || pattern === this.rule?.pattern);
+			const result = validate();
+			save.setDisabled(this.saving || 'error' in result);
+			return result;
 		};
 		updateControls();
 		this.events.registerDomEvent(draft, 'input', updateControls);
