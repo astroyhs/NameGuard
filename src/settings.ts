@@ -43,20 +43,31 @@ export class NameGuardSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	private refreshExclusions(): void {
+		if (requireApiVersion('1.13.0')) this.update();
+		else this.renderLegacySettings();
+	}
+
 	private exclusionList() {
-		return defineExclusionList(this.exclusions, (index) => {
-			const current = index === undefined ? undefined : this.exclusions[index];
-			new ExclusionEditModal(
-				this.app,
-				(rule) => {
-					if (index === undefined) this.exclusions.push(rule);
-					else this.exclusions[index] = rule;
-					if (requireApiVersion('1.13.0')) this.update();
-					else this.renderLegacySettings();
-				},
-				current,
-			).open();
-		});
+		return defineExclusionList(
+			this.exclusions,
+			(index) => {
+				const current = index === undefined ? undefined : this.exclusions[index];
+				new ExclusionEditModal(
+					this.app,
+					(rule) => {
+						if (index === undefined) this.exclusions.push(rule);
+						else this.exclusions[index] = rule;
+						this.refreshExclusions();
+					},
+					current,
+				).open();
+			},
+			(index) => {
+				this.exclusions.splice(index, 1);
+				this.refreshExclusions();
+			},
+		);
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem<keyof NameGuardPluginSettings>[] {

@@ -13,7 +13,7 @@ const description = {
 	desc: 'Obsidian may rewrite existing links when names repeat. Preview only. Patterns are inactive and reset on reload.',
 };
 
-function patternRow(rule: ExclusionRule, edit: () => void) {
+function patternRow(rule: ExclusionRule, edit: () => void, remove: () => void) {
 	const { pattern } = rule;
 	return {
 		name: pattern,
@@ -26,12 +26,8 @@ function patternRow(rule: ExclusionRule, edit: () => void) {
 			});
 			row.addExtraButton((button) => {
 				const label = `Delete pattern “${pattern}”`;
-				button.setIcon('trash-2').setTooltip(label).setDisabled(true);
-				button.extraSettingsEl.setAttrs({
-					role: 'button',
-					'aria-label': label,
-					'aria-disabled': 'true',
-				});
+				button.setIcon('trash-2').setTooltip(label).onClick(remove);
+				button.extraSettingsEl.setAttrs({ role: 'button', 'aria-label': label });
 			});
 		},
 	};
@@ -40,6 +36,7 @@ function patternRow(rule: ExclusionRule, edit: () => void) {
 export function defineExclusionList(
 	rules: readonly ExclusionRule[],
 	openEditor: (index?: number) => void,
+	remove: (index: number) => void,
 ) {
 	const configureAddButton = (button: ExtraButtonComponent) => {
 		button
@@ -51,7 +48,16 @@ export function defineExclusionList(
 		type: 'list',
 		heading: 'Excluded name patterns',
 		extraButtons: [configureAddButton],
-		items: [description, ...rules.map((rule, index) => patternRow(rule, () => openEditor(index)))],
+		items: [
+			description,
+			...rules.map((rule, index) =>
+				patternRow(
+					rule,
+					() => openEditor(index),
+					() => remove(index),
+				),
+			),
+		],
 	} satisfies SettingDefinitionList;
 }
 
