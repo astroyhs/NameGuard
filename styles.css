@@ -1,3 +1,9 @@
+.name-guard-pattern {
+	font-family: var(--font-monospace);
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
 .name-guard-release-notes-footer {
 	text-align: right;
 	margin-top: 1em;
