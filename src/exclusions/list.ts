@@ -1,4 +1,5 @@
-import { Setting, type ExtraButtonComponent, type SettingDefinitionList } from 'obsidian';
+import { Setting, type App, type ExtraButtonComponent, type SettingDefinitionList } from 'obsidian';
+import { ExclusionEditModal } from './edit-modal';
 import type { ExclusionRule } from './types';
 
 // Preview only. These rules are never saved or used by the guard.
@@ -8,50 +9,57 @@ const SAMPLE_EXCLUSIONS: readonly ExclusionRule[] = [
 	{ type: 'wildcard', pattern: 'Untitled*' },
 ];
 
-function configureAddButton(button: ExtraButtonComponent): void {
-	button.setIcon('plus').setTooltip('Add pattern').setDisabled(true);
-}
-
 const description = {
 	name: 'Allow duplicate names matching any of these patterns.',
 	desc: 'Obsidian may rewrite existing links when names repeat. These sample patterns are inactive.',
 };
 
-function patternRow({ pattern }: ExclusionRule) {
+function patternRow(app: App, rule: ExclusionRule) {
+	const { pattern } = rule;
 	return {
 		name: pattern,
 		render(row: Setting) {
 			row.nameEl.addClass('name-guard-pattern');
-			for (const [icon, action] of [
-				['pen-line', 'Edit'],
-				['trash-2', 'Delete'],
-			] as const) {
-				row.addExtraButton((button) => {
-					const label = `${action} pattern “${pattern}”`;
-					button.setIcon(icon).setTooltip(label).setDisabled(true);
-					button.extraSettingsEl.setAttrs({
-						role: 'button',
-						'aria-label': label,
-						'aria-disabled': 'true',
-					});
+			row.addExtraButton((button) => {
+				const label = `Edit pattern “${pattern}”`;
+				button
+					.setIcon('pen-line')
+					.setTooltip(label)
+					.onClick(() => new ExclusionEditModal(app, rule).open());
+				button.extraSettingsEl.setAttrs({ role: 'button', 'aria-label': label });
+			});
+			row.addExtraButton((button) => {
+				const label = `Delete pattern “${pattern}”`;
+				button.setIcon('trash-2').setTooltip(label).setDisabled(true);
+				button.extraSettingsEl.setAttrs({
+					role: 'button',
+					'aria-label': label,
+					'aria-disabled': 'true',
 				});
-			}
+			});
 		},
 	};
 }
 
-export function defineExclusionList() {
+export function defineExclusionList(app: App) {
+	const configureAddButton = (button: ExtraButtonComponent) => {
+		button
+			.setIcon('plus')
+			.setTooltip('Add pattern')
+			.onClick(() => new ExclusionEditModal(app).open());
+	};
 	return {
 		type: 'list',
 		heading: 'Excluded name patterns',
 		extraButtons: [configureAddButton],
-		items: [description, ...SAMPLE_EXCLUSIONS.map(patternRow)],
+		items: [description, ...SAMPLE_EXCLUSIONS.map((rule) => patternRow(app, rule))],
 	} satisfies SettingDefinitionList;
 }
 
-export function displayExclusionList(container: HTMLElement): void {
-	const { heading, items } = defineExclusionList();
-	new Setting(container).setName(heading).setHeading().addExtraButton(configureAddButton);
+export function displayExclusionList(container: HTMLElement, app: App): void {
+	const { heading, items, extraButtons } = defineExclusionList(app);
+	const header = new Setting(container).setName(heading).setHeading();
+	for (const configure of extraButtons) header.addExtraButton(configure);
 	for (const item of items) {
 		const row = new Setting(container).setName(item.name);
 		if ('render' in item) item.render(row);

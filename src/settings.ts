@@ -48,7 +48,7 @@ export class NameGuardSettingTab extends PluginSettingTab {
 				},
 			});
 		}
-		items.push(defineExclusionList());
+		items.push(defineExclusionList(this.app));
 		return items;
 	}
 
@@ -68,6 +68,6 @@ export class NameGuardSettingTab extends PluginSettingTab {
 					}),
 				);
 		}
-		displayExclusionList(containerEl);
+		displayExclusionList(containerEl, this.app);
 	}
 }
