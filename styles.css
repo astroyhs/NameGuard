@@ -1,3 +1,14 @@
+.name-guard-pattern-field {
+	display: grid;
+	gap: var(--size-4-2);
+	margin-bottom: var(--size-4-2);
+}
+
+.name-guard-pattern-field input {
+	width: 100%;
+	min-width: 0;
+}
+
 .name-guard-pattern {
 	overflow-wrap: anywhere;
 	white-space: normal;
