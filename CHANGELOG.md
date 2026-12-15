@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Allow duplicate names with **Settings → NameGuard → Excluded name patterns**. Enter `index` or use `*` for zero or more characters, as in `*-draft`. Rules ignore case and match the full name without its extension. The list starts empty. Allowing a duplicate may cause Obsidian to rewrite existing links.
+- Allow duplicate names with **Settings → NameGuard → Excluded name patterns**. Enter `index` for an exact match or `Untitled*` to match names like `Untitled` and `Untitled 1`. Matching ignores case and the file extension. The list starts empty.
 
 ## [0.0.5]
 

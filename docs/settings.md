@@ -34,9 +34,6 @@ Leading and trailing spaces are trimmed. Empty patterns, patterns consisting onl
 and duplicate patterns cannot be saved. Changing a rule affects future operations only.
 Obsidian still prevents two files from occupying the same path.
 
-> **Caution** — Allowing duplicate names may cause Obsidian to rewrite existing links.
-> Deleting a rule does not remove existing files or undo link changes.
-
 ## When to change the toggles
 
 - **Want uniqueness for attachments and other files too?** Turn off _Markdown notes only_.

@@ -46,7 +46,7 @@ duplicate name, NameGuard blocks it **before the file is created** — so the re
 
 Obsidian's `MetadataCache.fileToLinktext` falls back to a full path once a name stops being unique,
 and `FileManager` rewrites the affected links right after a create/rename. NameGuard wraps the vault's
-`create` / `createBinary` / `rename` and rejects the operation when a protected name already resolves to
+`create` / `createBinary` / `rename` and rejects the operation when the new name already resolves to
 an existing note — so the trigger never fires.
 
 📖 Full write-up in **[docs/how-it-works.md](docs/how-it-works.md)**.
@@ -73,14 +73,11 @@ Open **Settings → NameGuard** to choose which files to protect and whether to 
 ### Allow duplicate names
 
 1. Select **+** next to **Excluded name patterns**.
-2. Enter a name such as `index` or a pattern such as `*-draft`. Leave out the folder and file extension.
+2. Enter a name such as `index` or a pattern such as `Untitled*`. Leave out the folder and file extension.
 3. Select **Save**. The rule takes effect immediately.
 
 Matching covers the whole name and ignores case. Only `*` is special. It matches zero or more
 characters, so `Untitled*` matches both `Untitled.md` and `Untitled 1.md`. No rules are enabled by default.
-
-> **Caution** — Obsidian may rewrite existing links when you create a duplicate name.
-> Removing a rule leaves existing duplicates and link changes in place.
 
 See the [settings reference](docs/settings.md) for more examples and editing instructions.
 
