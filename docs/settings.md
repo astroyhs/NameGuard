@@ -6,15 +6,38 @@ sidebar:
 
 # Settings reference
 
-User-facing settings live under **Settings → NameGuard**. Each is a toggle and takes effect
-immediately — no reload required.
+Changes under **Settings → NameGuard** take effect immediately.
 
 | Setting                                  | Default | What it does                                                                                                   |
 | ---------------------------------------- | :-----: | -------------------------------------------------------------------------------------------------------------- |
 | **Markdown notes only**                  |   On    | Only guard `.md` notes. Turn off to enforce unique names across every file type (attachments, canvases, etc.). |
 | **Show release notes after each update** |   On    | Open a window with the latest changelog entries after upgrading the plugin.                                    |
+| **Excluded name patterns**               |  None   | Allow matching names in multiple folders.                                                                      |
 
-## When to change them
+## Excluded name patterns
+
+Select **+**, enter a **Pattern**, then select **Save**. Select the pencil to edit a rule.
+**Cancel** discards the draft. The trash button deletes a rule immediately without confirmation.
+
+NameGuard checks the destination name against every rule when you create or rename a file.
+One match is enough to allow the name. Matching ignores case, folders and the last extension.
+Only `*` is special. It matches zero or more characters.
+
+| Pattern     | Matches                        | Does not match    |
+| ----------- | ------------------------------ | ----------------- |
+| `index`     | `Projects/INDEX.md`            | `my-index.md`     |
+| `Untitled*` | `Untitled.md`, `Untitled 1.md` | `Old Untitled.md` |
+| `*-draft`   | `Notes/plan-draft.md`          | `draft.md`        |
+| `v1.0`      | `v1.0.md`                      | `v1x0.md`         |
+
+Leading and trailing spaces are trimmed. Empty patterns, patterns consisting only of stars,
+and duplicate patterns cannot be saved. Changing a rule affects future operations only.
+Obsidian still prevents two files from occupying the same path.
+
+> **Caution** — Allowing duplicate names may cause Obsidian to rewrite existing links.
+> Deleting a rule does not remove existing files or undo link changes.
+
+## When to change the toggles
 
 - **Want uniqueness for attachments and other files too?** Turn off _Markdown notes only_.
 - **Prefer not to see update summaries?** Turn off _Show release notes after each update_.
@@ -28,5 +51,5 @@ moves, and renames, and shows a notice when it blocks an operation. Disable the 
 ## How blocking is decided
 
 An operation is blocked when the vault is in shortest-link mode, the file-type gate passes, and the
-target name already belongs to another note. For moves and renames, the name must actually change.
+target name is already taken and matches no exclusion. For moves and renames, the name must actually change.
 Moving a note between folders without renaming it is never blocked.
