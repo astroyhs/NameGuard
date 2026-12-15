@@ -15,6 +15,8 @@ export interface GuardContext {
 	markdownOnly: boolean;
 	/** Current value of the vault's `newLinkFormat` config. */
 	linkFormat: string;
+	/** Whether the basename matches a saved exclusion rule. */
+	isExcluded: (basename: string) => boolean;
 	/** Whether a file with the given basename already exists in the vault. */
 	basenameExists: (basename: string) => boolean;
 }
@@ -76,6 +78,7 @@ if (import.meta.vitest) {
 		onlyInShortestMode: true,
 		markdownOnly: true,
 		linkFormat: 'shortest',
+		isExcluded: () => false,
 		basenameExists: (b) => b.toLowerCase() === 'foobar',
 		...over,
 	});

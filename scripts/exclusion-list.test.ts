@@ -28,7 +28,10 @@ function setupList() {
 	const wildcard = { type: 'wildcard', pattern: 'index', enabled: false };
 	const plugin = {
 		settings: loadNameGuardSettings({ exclusions: [future, wildcard] }),
-		saveSettings: vi.fn(async (settings) => JSON.stringify(settings)),
+		saveSettings: vi.fn(async (settings) => {
+			plugin.settings.exclusions = settings.exclusions;
+			return JSON.stringify(settings);
+		}),
 	};
 	const tab = new NameGuardSettingTab({}, plugin);
 	const render = (pattern) => {

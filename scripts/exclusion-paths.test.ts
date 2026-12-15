@@ -23,6 +23,7 @@ test.each([
 		onlyInShortestMode: true,
 		markdownOnly: false,
 		linkFormat: 'shortest',
+		isExcluded: () => false,
 		basenameExists: () => false,
 	});
 	const matches = createExclusionMatcher([{ type: 'wildcard', pattern }]);
