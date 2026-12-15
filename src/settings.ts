@@ -69,6 +69,7 @@ export class NameGuardSettingTab extends PluginSettingTab {
 			(index) => {
 				if (this.savingExclusions) return;
 				const current = index === undefined ? undefined : exclusions[index];
+				if (index !== undefined && !current) return;
 				if (current && !isSupportedRule(current)) return;
 				new ExclusionEditModal(
 					this.app,
@@ -82,6 +83,8 @@ export class NameGuardSettingTab extends PluginSettingTab {
 				).open();
 			},
 			(index) => {
+				const current = exclusions[index];
+				if (!current || !isSupportedRule(current)) return;
 				void this.saveExclusions(exclusions.filter((_, i) => i !== index));
 			},
 		);
