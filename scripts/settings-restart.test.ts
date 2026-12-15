@@ -1,0 +1,86 @@
+import { mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import type { App, PluginManifest } from 'obsidian';
+import NameGuardPlugin from '../src/main';
+
+vi.mock('obsidian', () => ({
+	Plugin: class {
+		app = { workspace: { onLayoutReady: (ready: () => void) => ready() } };
+		addCommand() {}
+		addSettingTab() {}
+	},
+	PluginSettingTab: class {},
+	Modal: class {},
+}));
+vi.mock('../src/name-guard', () => ({ installNameGuard: vi.fn() }));
+vi.mock('../src/changelog', () => ({ isVersionNewerThanOther: vi.fn() }));
+
+// Only the Obsidian storage boundary is replaced for the settings round trip.
+async function createVaultSettings(initial: object) {
+	const dir = await mkdtemp(join(tmpdir(), 'name-guard-settings-'));
+	const file = join(dir, 'data.json');
+	await writeFile(file, JSON.stringify(initial));
+	onTestFinished(async () => {
+		await unlink(file);
+		await rmdir(dir);
+	});
+	const read = async () => JSON.parse(await readFile(file, 'utf8'));
+	const start = async () => {
+		const plugin = new NameGuardPlugin({} as App, {} as PluginManifest);
+		plugin.loadData = read;
+		plugin.saveData = (data) => writeFile(file, JSON.stringify(data));
+		await plugin.onload();
+		return plugin;
+	};
+	return { start, read };
+}
+
+const legacy = { markdownOnly: false, showReleaseNotes: false, previousRelease: '0.0.5' };
+
+test('legacy settings retain both additions across plugin restarts', async () => {
+	const { start, read } = await createVaultSettings(legacy);
+	const plugin = await start();
+	expect(plugin.settings).toEqual({ ...legacy, exclusions: [] });
+	expect(await read()).toEqual(legacy);
+
+	const exclusions = [
+		{ type: 'wildcard', pattern: 'index' },
+		{ type: 'wildcard', pattern: '議事録*' },
+	];
+	await plugin.saveSettings({ ...plugin.settings, exclusions });
+	plugin.onunload();
+	const restarted = await start();
+	expect(restarted.settings).toEqual({ ...legacy, exclusions });
+	restarted.settings.markdownOnly = true;
+	await restarted.saveSettings();
+	restarted.onunload();
+	expect((await start()).settings).toEqual({ ...legacy, markdownOnly: true, exclusions });
+});
+
+test('unknown rules and nested fields survive edits, deletion and a second restart', async () => {
+	const unknown = {
+		type: 'regex',
+		pattern: '^Daily-\\d+$',
+		flags: 'i',
+		options: { tags: ['a', 'b'] },
+	};
+	const known = { type: 'wildcard', pattern: 'index', enabled: false };
+	const { start, read } = await createVaultSettings({ ...legacy, exclusions: [unknown, known] });
+	const plugin = await start();
+	const [first, second] = plugin.settings.exclusions;
+	await plugin.saveSettings({
+		...plugin.settings,
+		exclusions: [first, { ...second, pattern: 'updated*' }],
+	});
+	plugin.onunload();
+	const restarted = await start();
+	expect(restarted.settings.exclusions).toEqual([unknown, { ...known, pattern: 'updated*' }]);
+	restarted.settings.exclusions.pop();
+	await restarted.saveSettings();
+	restarted.onunload();
+	const expected = { ...legacy, exclusions: [unknown] };
+	expect(await read()).toEqual(expected);
+	expect((await start()).settings).toEqual(expected);
+});
