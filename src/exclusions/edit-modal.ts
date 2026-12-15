@@ -3,6 +3,7 @@ import type { ExclusionRule } from './types';
 
 export class ExclusionEditModal extends Modal {
 	private readonly events = new Component();
+	private saving = false;
 
 	constructor(
 		app: App,
@@ -28,29 +29,35 @@ export class ExclusionEditModal extends Modal {
 		help.createDiv({ text: 'Examples: index, Untitled*, *-draft' });
 
 		const actions = this.contentEl.createDiv({ cls: 'modal-button-container' });
-		new ButtonComponent(actions).setButtonText('Cancel').onClick(() => this.close());
+		const cancel = new ButtonComponent(actions).setButtonText('Cancel').onClick(() => this.close());
 		const save = new ButtonComponent(actions)
 			.setButtonText('Save')
 			.setCta()
 			.onClick(async () => {
 				const pattern = draft.value.trim();
-				if (draft.disabled || !pattern || pattern === this.rule?.pattern) return;
-				draft.disabled = true;
-				save.setDisabled(true);
-				if (await this.onSave({ type: 'wildcard', pattern })) {
-					this.close();
-				} else {
-					draft.disabled = false;
-					updateSave();
-					draft.focus();
+				if (this.saving || !pattern || pattern === this.rule?.pattern) return;
+				this.saving = true;
+				updateControls();
+				let saved = false;
+				try {
+					saved = await this.onSave({ type: 'wildcard', pattern });
+				} finally {
+					this.saving = false;
+					if (!saved) {
+						updateControls();
+						draft.focus();
+					}
 				}
+				if (saved) this.close();
 			});
-		const updateSave = () => {
+		const updateControls = () => {
 			const pattern = draft.value.trim();
-			save.setDisabled(!pattern || pattern === this.rule?.pattern);
+			draft.readOnly = this.saving;
+			cancel.setDisabled(this.saving);
+			save.setDisabled(this.saving || !pattern || pattern === this.rule?.pattern);
 		};
-		updateSave();
-		this.events.registerDomEvent(draft, 'input', updateSave);
+		updateControls();
+		this.events.registerDomEvent(draft, 'input', updateControls);
 		this.events.registerDomEvent(draft, 'keydown', (event) => {
 			if (event.key !== 'Enter' || event.isComposing) return;
 			// eslint-disable-next-line @typescript-eslint/no-deprecated -- Some IMEs clear isComposing before the final keydown.
@@ -60,6 +67,11 @@ export class ExclusionEditModal extends Modal {
 		});
 
 		draft.focus();
+	}
+
+	// Escape, the close button and the backdrop must not discard a pending draft.
+	close(): void {
+		if (!this.saving) super.close();
 	}
 
 	onClose(): void {

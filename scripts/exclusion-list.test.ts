@@ -3,8 +3,10 @@ import { NameGuardSettingTab } from '../src/settings';
 import { loadNameGuardSettings } from '../src/settings-data';
 
 const openEditor = vi.hoisted(() => vi.fn());
+const notice = vi.hoisted(() => vi.fn());
 
 vi.mock('obsidian', () => ({
+	Notice: notice,
 	PluginSettingTab: class {
 		update() {}
 	},
@@ -19,7 +21,9 @@ vi.mock('../src/exclusions/edit-modal', () => ({
 	},
 }));
 
-test('unsupported rows are read-only and edits preserve extra fields across saves', async () => {
+function setupList() {
+	openEditor.mockClear();
+	notice.mockClear();
 	const future = { type: 'regex', pattern: '^Daily', flags: 'i', options: { version: 2 } };
 	const wildcard = { type: 'wildcard', pattern: 'index', enabled: false };
 	const plugin = {
@@ -53,6 +57,11 @@ test('unsupported rows are read-only and edits preserve extra fields across save
 		return { actions, description: row.setDesc.mock.calls[0]?.[0] };
 	};
 
+	return { render, future, wildcard, plugin };
+}
+
+test('unsupported rows are read-only and edits preserve extra fields across saves', async () => {
+	const { render, future, wildcard, plugin } = setupList();
 	const unsupported = render(future.pattern);
 	expect(unsupported.description).toMatch(/regex.*read only/i);
 	expect(unsupported.actions).toHaveLength(0);
@@ -68,4 +77,39 @@ test('unsupported rows are read-only and edits preserve extra fields across save
 	expect(await reload()).toEqual([future, { ...wildcard, pattern: 'edited' }]);
 	render('edited').actions[1]();
 	expect(await reload()).toEqual([future]);
+});
+
+test('a pending edit rejects duplicate saves and a failed edit can be retried', async () => {
+	const { render, plugin } = setupList();
+	const original = structuredClone(plugin.settings);
+	const pending = Promise.withResolvers<void>();
+	plugin.saveSettings.mockReturnValueOnce(pending.promise);
+	render('index').actions[0]();
+	const [save] = openEditor.mock.calls[0];
+	const draft = { type: 'wildcard', pattern: 'edited' };
+	const first = save(draft);
+	expect(await save(draft)).toBe(false);
+	expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+	expect(plugin.settings).toEqual(original);
+	pending.reject(new Error('write failed'));
+	expect(await first).toBe(false);
+	expect(plugin.settings).toEqual(original);
+	expect(notice).toHaveBeenCalledWith(expect.stringMatching(/could not save/i));
+	expect(await save(draft)).toBe(true);
+	expect(plugin.settings.exclusions[1].pattern).toBe('edited');
+});
+
+test('double deletion submits once and a failed deletion leaves the row available', async () => {
+	const { render, plugin } = setupList();
+	const original = structuredClone(plugin.settings);
+	plugin.saveSettings.mockRejectedValueOnce(new Error('write failed'));
+	const remove = render('index').actions[1];
+	remove();
+	remove();
+	await vi.waitFor(() =>
+		expect(notice).toHaveBeenCalledWith(expect.stringMatching(/could not delete/i)),
+	);
+	expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+	expect(plugin.settings).toEqual(original);
+	expect(render('index').actions).toHaveLength(2);
 });

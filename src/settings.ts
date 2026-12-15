@@ -52,7 +52,11 @@ export class NameGuardSettingTab extends PluginSettingTab {
 			await this.plugin.saveSettings({ ...this.plugin.settings, exclusions: next });
 			this.plugin.settings.exclusions = next;
 		} catch {
-			new Notice('Could not save excluded name patterns. Try again.');
+			new Notice(
+				next.length < this.plugin.settings.exclusions.length
+					? 'Could not delete the pattern. It remains in the list.'
+					: 'Could not save the pattern. Your changes are still in the editor.',
+			);
 			return false;
 		} finally {
 			this.savingExclusions = false;
