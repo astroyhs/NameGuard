@@ -6,7 +6,7 @@ export class ExclusionEditModal extends Modal {
 
 	constructor(
 		app: App,
-		private readonly onSave: (rule: ExclusionRule) => void,
+		private readonly onSave: (rule: ExclusionRule) => Promise<boolean>,
 		private readonly rule?: ExclusionRule,
 	) {
 		super(app);
@@ -32,11 +32,18 @@ export class ExclusionEditModal extends Modal {
 		const save = new ButtonComponent(actions)
 			.setButtonText('Save')
 			.setCta()
-			.onClick(() => {
+			.onClick(async () => {
 				const pattern = draft.value.trim();
-				if (!pattern || pattern === this.rule?.pattern) return;
-				this.onSave({ type: 'wildcard', pattern });
-				this.close();
+				if (draft.disabled || !pattern || pattern === this.rule?.pattern) return;
+				draft.disabled = true;
+				save.setDisabled(true);
+				if (await this.onSave({ type: 'wildcard', pattern })) {
+					this.close();
+				} else {
+					draft.disabled = false;
+					updateSave();
+					draft.focus();
+				}
 			});
 		const updateSave = () => {
 			const pattern = draft.value.trim();

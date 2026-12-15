@@ -10,6 +10,10 @@ export interface WildcardExclusion extends StoredExclusionRule {
 
 export type ExclusionRule = WildcardExclusion;
 
+export function isSupportedRule(rule: StoredExclusionRule): rule is ExclusionRule {
+	return rule.type === 'wildcard';
+}
+
 export function isStoredExclusionRule(value: unknown): value is StoredExclusionRule {
 	return (
 		typeof value === 'object' &&

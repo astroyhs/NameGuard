@@ -1,4 +1,5 @@
 import {
+	Notice,
 	PluginSettingTab,
 	Setting,
 	requireApiVersion,
@@ -6,7 +7,8 @@ import {
 	type SettingDefinitionItem,
 } from 'obsidian';
 import NameGuardPlugin from './main';
-import { defineExclusionList, displayExclusionList, SAMPLE_EXCLUSIONS } from './exclusions/list';
+import { defineExclusionList, displayExclusionList } from './exclusions/list';
+import { isSupportedRule, type StoredExclusionRule } from './exclusions/types';
 import { ExclusionEditModal } from './exclusions/edit-modal';
 import { DEFAULT_SETTINGS, type NameGuardPluginSettings } from './settings-data';
 
@@ -36,36 +38,51 @@ const TOGGLES: ToggleDefinition[] = [
 
 export class NameGuardSettingTab extends PluginSettingTab {
 	plugin: NameGuardPlugin;
-	private readonly exclusions = [...SAMPLE_EXCLUSIONS];
+	private savingExclusions = false;
 
 	constructor(app: App, plugin: NameGuardPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
 
-	private refreshExclusions(): void {
+	private async saveExclusions(next: StoredExclusionRule[]): Promise<boolean> {
+		if (this.savingExclusions) return false;
+		this.savingExclusions = true;
+		try {
+			await this.plugin.saveSettings({ ...this.plugin.settings, exclusions: next });
+			this.plugin.settings.exclusions = next;
+		} catch {
+			new Notice('Could not save excluded name patterns. Try again.');
+			return false;
+		} finally {
+			this.savingExclusions = false;
+		}
 		if (requireApiVersion('1.13.0')) this.update();
 		else this.renderLegacySettings();
+		return true;
 	}
 
 	private exclusionList() {
+		const { exclusions } = this.plugin.settings;
 		return defineExclusionList(
-			this.exclusions,
+			exclusions,
 			(index) => {
-				const current = index === undefined ? undefined : this.exclusions[index];
+				if (this.savingExclusions) return;
+				const current = index === undefined ? undefined : exclusions[index];
+				if (current && !isSupportedRule(current)) return;
 				new ExclusionEditModal(
 					this.app,
 					(rule) => {
-						if (index === undefined) this.exclusions.push(rule);
-						else this.exclusions[index] = rule;
-						this.refreshExclusions();
+						const next = [...exclusions];
+						if (index === undefined) next.push(rule);
+						else next[index] = { ...current, ...rule };
+						return this.saveExclusions(next);
 					},
 					current,
 				).open();
 			},
 			(index) => {
-				this.exclusions.splice(index, 1);
-				this.refreshExclusions();
+				void this.saveExclusions(exclusions.filter((_, i) => i !== index));
 			},
 		);
 	}

@@ -49,7 +49,7 @@ export default class NameGuardPlugin extends Plugin {
 		);
 	}
 
-	async saveSettings() {
-		await this.saveData(this.settings);
+	async saveSettings(settings: NameGuardPluginSettings = this.settings) {
+		await this.saveData(settings);
 	}
 }

@@ -1,24 +1,21 @@
 import { Setting, type ExtraButtonComponent, type SettingDefinitionList } from 'obsidian';
-import type { ExclusionRule } from './types';
-
-// Preview only. These rules are never saved or used by the guard.
-export const SAMPLE_EXCLUSIONS: readonly ExclusionRule[] = [
-	{ type: 'wildcard', pattern: 'index' },
-	{ type: 'wildcard', pattern: 'README' },
-	{ type: 'wildcard', pattern: 'Untitled*' },
-];
+import { isSupportedRule, type StoredExclusionRule } from './types';
 
 const description = {
 	name: 'Allow duplicate names matching any of these patterns.',
-	desc: 'Obsidian may rewrite existing links when names repeat. Preview only. Patterns are inactive and reset on reload.',
+	desc: 'Patterns are saved but not yet applied. Allowing duplicate names may cause Obsidian to rewrite existing links.',
 };
 
-function patternRow(rule: ExclusionRule, edit: () => void, remove: () => void) {
+function patternRow(rule: StoredExclusionRule, edit: () => void, remove: () => void) {
 	const { pattern } = rule;
 	return {
 		name: pattern,
 		render(row: Setting) {
 			row.nameEl.addClass('name-guard-pattern');
+			if (!isSupportedRule(rule)) {
+				row.setDesc(`Unsupported pattern type (${rule.type}). Read only.`);
+				return;
+			}
 			row.addExtraButton((button) => {
 				const label = `Edit pattern “${pattern}”`;
 				button.setIcon('pen-line').setTooltip(label).onClick(edit);
@@ -34,7 +31,7 @@ function patternRow(rule: ExclusionRule, edit: () => void, remove: () => void) {
 }
 
 export function defineExclusionList(
-	rules: readonly ExclusionRule[],
+	rules: readonly StoredExclusionRule[],
 	openEditor: (index?: number) => void,
 	remove: (index: number) => void,
 ) {
