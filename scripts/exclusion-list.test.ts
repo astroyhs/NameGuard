@@ -57,8 +57,36 @@ function setupList() {
 		return { actions, description: row.setDesc.mock.calls[0]?.[0] };
 	};
 
-	return { render, future, wildcard, plugin };
+	return { render, future, wildcard, plugin, tab };
 }
+
+test('reusing the same add button appends both patterns and preserves them after reload', async () => {
+	const { tab, plugin } = setupList();
+	plugin.settings = loadNameGuardSettings();
+	const list = () => tab.getSettingDefinitions().find((item) => item.type === 'list');
+	const button = {
+		setIcon: vi.fn().mockReturnThis(),
+		setTooltip: vi.fn().mockReturnThis(),
+		onClick: vi.fn(),
+	};
+	// Obsidian can keep the header button when it redraws the rows.
+	list().extraButtons[0](button);
+	const [click] = button.onClick.mock.calls[0];
+	const patterns = ['first*', 'second*'];
+	for (const pattern of patterns) {
+		click();
+		const [save] = openEditor.mock.lastCall;
+		await save({ type: 'wildcard', pattern });
+	}
+	const json = await plugin.saveSettings.mock.results.at(-1).value;
+	plugin.settings = loadNameGuardSettings(JSON.parse(json));
+	expect(plugin.settings.exclusions.map((rule) => rule.pattern)).toEqual(patterns);
+	expect(
+		list()
+			.items.filter((item) => item.render)
+			.map((item) => item.name),
+	).toEqual(patterns);
+});
 
 test('unsupported rows are read-only and edits preserve extra fields across saves', async () => {
 	const { render, future, wildcard, plugin } = setupList();

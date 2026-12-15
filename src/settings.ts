@@ -67,18 +67,18 @@ export class NameGuardSettingTab extends PluginSettingTab {
 	}
 
 	private exclusionList() {
-		const { exclusions } = this.plugin.settings;
 		return defineExclusionList(
-			exclusions,
+			this.plugin.settings.exclusions,
 			(index) => {
 				if (this.savingExclusions) return;
-				const current = index === undefined ? undefined : exclusions[index];
+				const current = index === undefined ? undefined : this.plugin.settings.exclusions[index];
 				if (index !== undefined && !current) return;
 				if (current && !isSupportedRule(current)) return;
 				new ExclusionEditModal(
 					this.app,
 					(rule) => {
-						const next = [...exclusions];
+						// The header button can outlive the array used to render the list.
+						const next = [...this.plugin.settings.exclusions];
 						if (index === undefined) next.push(rule);
 						else next[index] = { ...current, ...rule };
 						return this.saveExclusions(next);
@@ -87,6 +87,7 @@ export class NameGuardSettingTab extends PluginSettingTab {
 				).open();
 			},
 			(index) => {
+				const { exclusions } = this.plugin.settings;
 				const current = exclusions[index];
 				if (!current || !isSupportedRule(current)) return;
 				void this.saveExclusions(exclusions.filter((_, i) => i !== index));
