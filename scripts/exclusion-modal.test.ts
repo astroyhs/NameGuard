@@ -102,6 +102,21 @@ test('inline errors clear after correction and only the corrected pattern is sav
 	expect(save).toHaveBeenCalledWith({ type: 'wildcard', pattern: 'index*' });
 });
 
+test.each([
+	['Untitled*', 'Untitled**'],
+	['A**B***C', ' a*b*c '],
+])('rejects a duplicate of %s with equivalent wildcard runs', async (stored, input) => {
+	const save = vi.fn();
+	new ExclusionEditModal({}, save, () => [{ type: 'wildcard', pattern: stored }]).onOpen();
+	ui.draft.value = input;
+	ui.events.get('input')();
+	const submit = ui.buttons.get('Save');
+	expect(submit.disabled).toBe(true);
+	expect(ui.error.textContent).toBe('This pattern already exists.');
+	await submit.click();
+	expect(save).not.toHaveBeenCalled();
+});
+
 test('Save validates additions on input and rechecks the latest rules on submit', async () => {
 	const rules = [{ type: 'wildcard', pattern: ' Index ' }];
 	const save = vi.fn();

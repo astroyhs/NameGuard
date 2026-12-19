@@ -7,6 +7,10 @@ export function validateWildcard(input: string) {
 	return { pattern } as const;
 }
 
+function wildcardKey(pattern: string) {
+	return pattern.trim().toLowerCase().replace(/\*+/g, '*');
+}
+
 export function validatePattern(
 	input: string,
 	rules: readonly StoredExclusionRule[],
@@ -17,10 +21,10 @@ export function validatePattern(
 	const { pattern } = result;
 	if (pattern === current?.pattern.trim()) return { error: 'unchanged' } as const;
 
-	const key = pattern.toLowerCase();
+	const key = wildcardKey(pattern);
 	for (const rule of rules) {
 		if (rule === current || !isSupportedRule(rule)) continue;
-		if (rule.pattern.trim().toLowerCase() === key) return { error: 'duplicate' } as const;
+		if (wildcardKey(rule.pattern) === key) return { error: 'duplicate' } as const;
 	}
 	return { pattern } as const;
 }
