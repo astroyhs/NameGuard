@@ -49,7 +49,7 @@ export class NameGuardSettingTab extends PluginSettingTab {
 		if (this.savingExclusions) return false;
 		this.savingExclusions = true;
 		try {
-			await this.plugin.saveSettings({ ...this.plugin.settings, exclusions: next });
+			await this.plugin.saveSettings({ exclusions: next });
 		} catch {
 			new Notice(
 				next.length < this.plugin.settings.exclusions.length

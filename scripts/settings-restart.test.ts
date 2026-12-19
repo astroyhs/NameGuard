@@ -39,13 +39,42 @@ async function createVaultSettings(initial: object) {
 
 const legacy = { markdownOnly: false, showReleaseNotes: false, previousRelease: '0.0.5' };
 
+test('deleting a rule and immediately toggling Markdown notes only both survive restart', async () => {
+	const { start } = await createVaultSettings({
+		...legacy,
+		exclusions: [{ type: 'wildcard', pattern: 'Untitled*' }],
+	});
+	const plugin = await start();
+	const write = plugin.saveData;
+	const started = Promise.withResolvers<void>();
+	const pending = Promise.withResolvers<void>();
+	const saves = vi.spyOn(plugin, 'saveData').mockImplementationOnce(async (data) => {
+		await write(data);
+		started.resolve();
+		await pending.promise;
+	});
+	const deletion = plugin.saveSettings({ exclusions: [] });
+	await started.promise;
+	plugin.settings.markdownOnly = true;
+	const toggle = plugin.saveSettings();
+	const writesBeforeCompletion = saves.mock.calls.length;
+	pending.resolve();
+	await Promise.all([deletion, toggle]);
+	plugin.onunload();
+
+	const restarted = await start();
+	expect(restarted.settings).toEqual({ ...legacy, markdownOnly: true, exclusions: [] });
+	expect(restarted.isExcluded('Untitled 1')).toBe(false);
+	expect(writesBeforeCompletion).toBe(1);
+});
+
 test('the matcher changes only after a successful write and resets when rules are removed', async () => {
 	const { start } = await createVaultSettings({
 		...legacy,
 		exclusions: [{ type: 'wildcard', pattern: 'old*' }],
 	});
 	const plugin = await start();
-	const next = { ...plugin.settings, exclusions: [{ type: 'wildcard', pattern: 'new*' }] };
+	const next = { exclusions: [{ type: 'wildcard', pattern: 'new*' }] };
 	const pending = Promise.withResolvers<void>();
 	vi.spyOn(plugin, 'saveData').mockReturnValueOnce(pending.promise);
 	const saving = plugin.saveSettings(next);
@@ -61,7 +90,7 @@ test('the matcher changes only after a successful write and resets when rules ar
 	expect(plugin.isExcluded('old note')).toBe(false);
 	expect(plugin.isExcluded('NEW note')).toBe(true);
 	expect(plugin.settings.exclusions).toEqual(next.exclusions);
-	await plugin.saveSettings({ ...plugin.settings, exclusions: [] });
+	await plugin.saveSettings({ exclusions: [] });
 	expect(plugin.isExcluded('new note')).toBe(false);
 });
 
@@ -75,7 +104,7 @@ test('legacy settings retain both additions across plugin restarts', async () =>
 		{ type: 'wildcard', pattern: 'index' },
 		{ type: 'wildcard', pattern: '議事録*' },
 	];
-	await plugin.saveSettings({ ...plugin.settings, exclusions });
+	await plugin.saveSettings({ exclusions });
 	plugin.onunload();
 	const restarted = await start();
 	expect(restarted.settings).toEqual({ ...legacy, exclusions });
@@ -98,7 +127,6 @@ test('unknown rules and nested fields survive edits, deletion and a second resta
 	const plugin = await start();
 	const [first, second] = plugin.settings.exclusions;
 	await plugin.saveSettings({
-		...plugin.settings,
 		exclusions: [first, { ...second, pattern: 'updated*' }],
 	});
 	plugin.onunload();

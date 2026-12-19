@@ -9,6 +9,7 @@ import { loadNameGuardSettings, type NameGuardPluginSettings } from './settings-
 export default class NameGuardPlugin extends Plugin {
 	settings!: NameGuardPluginSettings;
 	isExcluded = createExclusionMatcher([]);
+	private settingsWrite = Promise.resolve();
 
 	async onload() {
 		await this.loadSettings();
@@ -52,9 +53,16 @@ export default class NameGuardPlugin extends Plugin {
 		this.isExcluded = createExclusionMatcher(this.settings.exclusions);
 	}
 
-	async saveSettings(settings: NameGuardPluginSettings = this.settings) {
-		await this.saveData(settings);
-		this.settings.exclusions = settings.exclusions;
-		this.isExcluded = createExclusionMatcher(settings.exclusions);
+	saveSettings(change?: Pick<NameGuardPluginSettings, 'exclusions'>) {
+		const write = this.settingsWrite.then(async () => {
+			// Read the committed rules only when this write reaches the front of the queue.
+			const exclusions = change?.exclusions ?? this.settings.exclusions;
+			await this.saveData({ ...this.settings, exclusions });
+			this.settings.exclusions = exclusions;
+			this.isExcluded = createExclusionMatcher(exclusions);
+		});
+		// Report failures to the caller without blocking subsequent saves.
+		this.settingsWrite = write.catch(() => undefined);
+		return write;
 	}
 }
