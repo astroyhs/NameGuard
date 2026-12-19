@@ -27,6 +27,7 @@ export function installNameGuard(plugin: NameGuardPlugin): void {
 			onlyInShortestMode: true,
 			markdownOnly: plugin.settings.markdownOnly,
 			linkFormat: typeof linkFormat === 'string' ? linkFormat : '',
+			isExcluded: plugin.isExcluded,
 			basenameExists: (basename) => basenameExists(plugin, basename),
 		};
 	};

@@ -27,7 +27,7 @@ duplicate name, so it is blocked. This is the strict behavior working as intende
 - Give the new note a unique name.
 - Keep notes that share a working name (like `Untitled`) in the same folder, where Obsidian's own
   auto-numbering produces `Untitled 1`, `Untitled 2`, and so on.
-- Temporarily disable **NameGuard** under **Settings → Community plugins**.
+- To allow this name in different folders, add `Untitled` under **Settings → NameGuard → Excluded name patterns**. Obsidian may rewrite existing links if you create a duplicate.
 
 ### What about files created by Sync, an external editor, or the file system?
 

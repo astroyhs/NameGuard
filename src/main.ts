@@ -1,5 +1,6 @@
 import { Plugin } from 'obsidian';
 import { isVersionNewerThanOther } from './changelog';
+import { createExclusionMatcher } from './exclusions/matcher';
 import { installNameGuard } from './name-guard';
 import { ReleaseNotesModal } from './release-notes-modal';
 import { NameGuardSettingTab } from './settings';
@@ -7,6 +8,8 @@ import { loadNameGuardSettings, type NameGuardPluginSettings } from './settings-
 
 export default class NameGuardPlugin extends Plugin {
 	settings!: NameGuardPluginSettings;
+	isExcluded = createExclusionMatcher([]);
+	private settingsWrite = Promise.resolve();
 
 	async onload() {
 		await this.loadSettings();
@@ -47,9 +50,19 @@ export default class NameGuardPlugin extends Plugin {
 		this.settings = loadNameGuardSettings(
 			(await this.loadData()) as Partial<NameGuardPluginSettings>,
 		);
+		this.isExcluded = createExclusionMatcher(this.settings.exclusions);
 	}
 
-	async saveSettings() {
-		await this.saveData(this.settings);
+	saveSettings(change?: Pick<NameGuardPluginSettings, 'exclusions'>) {
+		const write = this.settingsWrite.then(async () => {
+			// Read the committed rules only when this write reaches the front of the queue.
+			const exclusions = change?.exclusions ?? this.settings.exclusions;
+			await this.saveData({ ...this.settings, exclusions });
+			this.settings.exclusions = exclusions;
+			this.isExcluded = createExclusionMatcher(exclusions);
+		});
+		// Report failures to the caller without blocking subsequent saves.
+		this.settingsWrite = write.catch(() => undefined);
+		return write;
 	}
 }

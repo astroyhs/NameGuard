@@ -27,7 +27,7 @@ can leave links resolving to the wrong file.
 
 ## The fix
 
-**NameGuard** treats a note name as a vault-wide unique key. When an operation would introduce a
+By default, **NameGuard** treats a note name as a vault-wide unique key. When an operation would introduce a
 duplicate name, NameGuard blocks it **before the file is created** — so the rewrite never happens.
 
 > 🔑 Pre-existing duplicates are left untouched. NameGuard only guards **new** collisions.
@@ -36,7 +36,8 @@ duplicate name, NameGuard blocks it **before the file is created** — so the re
 | --- | ------------------------------------------------------------------------------------------------------ |
 | 🚫  | **Blocks duplicate creation** — new notes, "create from link", and templates all run through one guard |
 | 🔀  | **Guards moves & renames** — renaming a note into a name that's already taken is blocked too           |
-| 🎯  | **Shortest-mode aware** — only acts when it actually matters (configurable)                            |
+| 🎯  | **Shortest-mode aware** — guards names in shortest-link mode                                           |
+| 🗂️  | **Excluded name patterns** — allow names such as `index` in multiple folders                           |
 | 📝  | **Markdown-first** — guards `.md` by default; opt in to every file type                                |
 | 🧩  | **Zero config** — sensible defaults, with a settings tab when you want control                         |
 | 🔒  | **100% local** — no network, no telemetry                                                              |
@@ -67,8 +68,18 @@ bun run build      # bundles main.js
 
 ## Settings
 
-NameGuard works with its defaults. **Settings → NameGuard** exposes only file-type scope and release
-note preferences; see the **[settings reference](docs/settings.md)** for details.
+Open **Settings → NameGuard** to choose which files to protect and whether to show release notes.
+
+### Allow duplicate names
+
+1. Select **+** next to **Excluded name patterns**.
+2. Enter a name such as `index` or a pattern such as `Untitled*`. Leave out the folder and file extension.
+3. Select **Save**. The rule takes effect immediately.
+
+Matching covers the whole name and ignores case. Only `*` is special. It matches zero or more
+characters, so `Untitled*` matches both `Untitled.md` and `Untitled 1.md`. No rules are enabled by default.
+
+See the [settings reference](docs/settings.md) for more examples and editing instructions.
 
 ## Documentation
 
