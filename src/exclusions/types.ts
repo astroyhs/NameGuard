@@ -4,7 +4,7 @@ export interface StoredExclusionRule {
 	pattern: string;
 }
 
-export interface WildcardExclusion extends StoredExclusionRule {
+interface WildcardExclusion extends StoredExclusionRule {
 	type: 'wildcard';
 }
 
