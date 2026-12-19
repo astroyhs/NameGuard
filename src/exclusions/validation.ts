@@ -1,14 +1,14 @@
 import { isSupportedRule, type ExclusionRule, type StoredExclusionRule } from './types';
 
-export function validateWildcard(input: string) {
-	const pattern = input.trim();
-	if (!pattern) return { error: 'empty' } as const;
-	if (/^\*+$/.test(pattern)) return { error: 'matches-all' } as const;
-	return { pattern } as const;
+function normalizeWildcard(input: string) {
+	return input.trim().replace(/\*+/g, '*');
 }
 
-function wildcardKey(pattern: string) {
-	return pattern.trim().toLowerCase().replace(/\*+/g, '*');
+export function validateWildcard(input: string) {
+	const pattern = normalizeWildcard(input);
+	if (!pattern) return { error: 'empty' } as const;
+	if (pattern === '*') return { error: 'matches-all' } as const;
+	return { pattern } as const;
 }
 
 export function validatePattern(
@@ -19,12 +19,16 @@ export function validatePattern(
 	const result = validateWildcard(input);
 	if ('error' in result) return result;
 	const { pattern } = result;
-	if (pattern === current?.pattern.trim()) return { error: 'unchanged' } as const;
+	if (current && pattern === normalizeWildcard(current.pattern)) {
+		return { error: 'unchanged' } as const;
+	}
 
-	const key = wildcardKey(pattern);
+	const key = pattern.toLowerCase();
 	for (const rule of rules) {
 		if (rule === current || !isSupportedRule(rule)) continue;
-		if (wildcardKey(rule.pattern) === key) return { error: 'duplicate' } as const;
+		if (normalizeWildcard(rule.pattern).toLowerCase() === key) {
+			return { error: 'duplicate' } as const;
+		}
 	}
 	return { pattern } as const;
 }

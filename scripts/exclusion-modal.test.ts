@@ -117,6 +117,23 @@ test.each([
 	expect(save).not.toHaveBeenCalled();
 });
 
+test.each([
+	[undefined, 'Untitled**', 'Untitled*'],
+	['Old**', ' **Draft**A B*** ', '*Draft*A B*'],
+])('normalizes %s on save without rewriting the draft %s', async (original, input, expected) => {
+	const current = original ? { type: 'wildcard' as const, pattern: original } : undefined;
+	const save = vi.fn().mockResolvedValue(true);
+	new ExclusionEditModal({}, save, () => (current ? [current] : []), current).onOpen();
+	const submit = ui.buttons.get('Save');
+	expect(submit.disabled).toBe(true);
+	ui.draft.value = input;
+	ui.events.get('input')();
+	expect(ui.draft.value).toBe(input);
+	await submit.click();
+	expect(save).toHaveBeenCalledWith({ type: 'wildcard', pattern: expected });
+	expect(current?.pattern).toBe(original);
+});
+
 test('Save validates additions on input and rechecks the latest rules on submit', async () => {
 	const rules = [{ type: 'wildcard', pattern: ' Index ' }];
 	const save = vi.fn();
