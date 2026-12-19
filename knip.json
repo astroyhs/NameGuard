@@ -1,6 +1,5 @@
 {
 	"$schema": "https://unpkg.com/knip@latest/schema.json",
 	"entry": ["src/main.ts", "scripts/**/*.ts"],
-	"ignoreBinaries": ["obsidian", "powershell.exe"],
 	"project": ["src/**/*.ts", "scripts/**/*.ts"]
 }

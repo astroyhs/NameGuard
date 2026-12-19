@@ -10,8 +10,51 @@ function isCiEnvironment() {
 	return process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
 }
 
+function resolveObsidianCommand() {
+	if (process.platform === 'win32') {
+		const executable = Bun.which('obsidian');
+		if (executable && path.basename(executable).toLowerCase() === 'obsidian.exe') {
+			const cli = path.join(path.dirname(executable), 'Obsidian.com');
+			if (existsSync(cli)) return cli;
+		}
+	}
+	return 'obsidian';
+}
+
+function obsidianInvocation(args: string[]) {
+	const obsidianCommand = resolveObsidianCommand();
+	if (obsidianCommand === 'obsidian') {
+		return { file: obsidianCommand, args, env: process.env };
+	}
+
+	// Bun 1.3.14 cannot spawn .com files directly, even by absolute path.
+	// Use Windows PowerShell 5.1 (powershell.exe), included with Windows through 26H2,
+	// so contributors don't need to install PowerShell 7 (pwsh.exe).
+	// Microsoft deprecated 5.1 (KB5137172). When it stops shipping by default,
+	// revisit the command below: PowerShell 7 uses a different executable.
+	return {
+		file: 'powershell.exe',
+		args: [
+			'-NoProfile',
+			'-NonInteractive',
+			'-Command',
+			'[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); ' +
+				'$cliArgs = ConvertFrom-Json -InputObject $env:OBSIDIAN_CLI_ARGS; ' +
+				'& $env:OBSIDIAN_CLI_PATH @cliArgs; exit $LASTEXITCODE',
+		],
+		env: {
+			...process.env,
+			OBSIDIAN_CLI_PATH: obsidianCommand,
+			OBSIDIAN_CLI_ARGS: JSON.stringify(args),
+		},
+	};
+}
+
 function hasObsidianCli() {
-	const result = spawnSync('obsidian', ['version'], {
+	const invocation = obsidianInvocation(['version']);
+	const result = spawnSync(invocation.file, invocation.args, {
+		env: invocation.env,
+		windowsHide: true,
 		encoding: 'utf8',
 		stdio: ['ignore', 'pipe', 'pipe'],
 	});
@@ -27,8 +70,11 @@ function hasObsidianCli() {
 	throw result.error;
 }
 
-function runObsidianCommand(args) {
-	return execFileSync('obsidian', args, {
+function runObsidianCommand(args: string[]) {
+	const invocation = obsidianInvocation(args);
+	return execFileSync(invocation.file, invocation.args, {
+		env: invocation.env,
+		windowsHide: true,
 		encoding: 'utf8',
 		stdio: ['ignore', 'pipe', 'pipe'],
 	}).trim();
@@ -98,28 +144,7 @@ if (shouldInstall) {
 	runObsidianCommand(['plugin:enable', `id=${pluginId}`]);
 }
 
-// On Windows Bun resolves "obsidian" to the GUI executable, which can exit
-// with 255 on reload. PowerShell can invoke the bundled .com CLI directly.
-const executable = process.platform === 'win32' ? Bun.which('obsidian') : null;
-const cli = executable && path.join(path.dirname(executable), 'Obsidian.com');
-if (cli && existsSync(cli)) {
-	execFileSync(
-		'powershell.exe',
-		[
-			'-NoProfile',
-			'-NonInteractive',
-			'-Command',
-			'& $env:OBSIDIAN_CLI_PATH plugin:reload "id=$env:OBSIDIAN_PLUGIN_ID"; exit $LASTEXITCODE',
-		],
-		{
-			env: { ...process.env, OBSIDIAN_CLI_PATH: cli, OBSIDIAN_PLUGIN_ID: pluginId },
-			windowsHide: true,
-			stdio: 'inherit',
-		},
-	);
-} else {
-	runObsidianCommand(['plugin:reload', `id=${pluginId}`]);
-}
+runObsidianCommand(['plugin:reload', `id=${pluginId}`]);
 
 if (shouldInstall) {
 	console.log(`[obsidian-sync] Installed plugin ${pluginId} into ${pluginDir} and reloaded it.`);
