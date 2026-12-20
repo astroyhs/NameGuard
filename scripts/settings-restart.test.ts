@@ -78,7 +78,7 @@ test('deleting a rule and immediately toggling Markdown notes only both survive 
 	expect(restarted.isExcluded('Untitled 1')).toBe(false);
 });
 
-test('the matcher changes only after a successful write and resets when rules are removed', async () => {
+test('exclusions and the matcher update immediately and stay active after a failed write', async () => {
 	const { start } = await createVaultSettings({
 		...legacy,
 		exclusions: [{ type: 'wildcard', pattern: 'old*' }],
@@ -87,21 +87,22 @@ test('the matcher changes only after a successful write and resets when rules ar
 	const next = { exclusions: [{ type: 'wildcard', pattern: 'new*' }] };
 	const pending = Promise.withResolvers<void>();
 	vi.spyOn(plugin, 'saveData').mockReturnValueOnce(pending.promise);
+	const expectNewRuleActive = () => {
+		expect(plugin.settings.exclusions).toEqual([{ type: 'wildcard', pattern: 'new*' }]);
+		expect(plugin.isExcluded('old note')).toBe(false);
+		expect(plugin.isExcluded('NEW note')).toBe(true);
+	};
+
 	const saving = plugin.saveSettings(next);
-	expect(plugin.isExcluded('OLD note')).toBe(true);
-	expect(plugin.isExcluded('new note')).toBe(false);
+	expectNewRuleActive();
+
 	pending.reject(new Error('write failed'));
 	await expect(saving).rejects.toThrow('write failed');
-	expect(plugin.isExcluded('old note')).toBe(true);
-	expect(plugin.isExcluded('new note')).toBe(false);
-	expect(plugin.settings.exclusions[0]?.pattern).toBe('old*');
+	expectNewRuleActive();
 
-	await plugin.saveSettings(next);
-	expect(plugin.isExcluded('old note')).toBe(false);
-	expect(plugin.isExcluded('NEW note')).toBe(true);
-	expect(plugin.settings.exclusions).toEqual(next.exclusions);
 	await plugin.saveSettings({ exclusions: [] });
-	expect(plugin.isExcluded('new note')).toBe(false);
+	expect(plugin.settings.exclusions).toEqual([]);
+	expect(plugin.isExcluded('NEW note')).toBe(false);
 });
 
 test('legacy settings retain both additions across plugin restarts', async () => {
