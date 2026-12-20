@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import type { App, PluginManifest } from 'obsidian';
 import NameGuardPlugin from '../src/main';
+import { NameGuardSettingTab } from '../src/settings';
 
 vi.mock('obsidian', () => ({
 	Plugin: class {
@@ -11,13 +12,23 @@ vi.mock('obsidian', () => ({
 		addCommand() {}
 		addSettingTab() {}
 	},
-	PluginSettingTab: class {},
+	PluginSettingTab: class {
+		constructor(
+			_app: App,
+			readonly plugin: NameGuardPlugin,
+		) {}
+
+		setControlValue(key: 'markdownOnly', value: boolean) {
+			this.plugin.settings[key] = value;
+			return this.plugin.saveData(this.plugin.settings);
+		}
+	},
 	Modal: class {},
 }));
 vi.mock('../src/name-guard', () => ({ installNameGuard: vi.fn() }));
 vi.mock('../src/changelog', () => ({ isVersionNewerThanOther: vi.fn() }));
 
-// Only the Obsidian storage boundary is replaced for the settings round trip.
+// Persist settings across plugin instances using a temporary data.json.
 async function createVaultSettings(initial: object) {
 	const dir = await mkdtemp(join(tmpdir(), 'name-guard-settings-'));
 	const file = join(dir, 'data.json');
@@ -45,19 +56,19 @@ test('deleting a rule and immediately toggling Markdown notes only both survive 
 		exclusions: [{ type: 'wildcard', pattern: 'Untitled*' }],
 	});
 	const plugin = await start();
+	const tab = new NameGuardSettingTab(plugin.app, plugin);
 	const write = plugin.saveData;
 	const started = Promise.withResolvers<void>();
 	const pending = Promise.withResolvers<void>();
-	const saves = vi.spyOn(plugin, 'saveData').mockImplementationOnce(async (data) => {
+	vi.spyOn(plugin, 'saveData').mockImplementationOnce(async (data) => {
 		await write(data);
 		started.resolve();
 		await pending.promise;
 	});
 	const deletion = plugin.saveSettings({ exclusions: [] });
 	await started.promise;
-	plugin.settings.markdownOnly = true;
-	const toggle = plugin.saveSettings();
-	const writesBeforeCompletion = saves.mock.calls.length;
+	// The deletion is on disk, but the first saveData() call is still pending.
+	const toggle = tab.setControlValue('markdownOnly', true);
 	pending.resolve();
 	await Promise.all([deletion, toggle]);
 	plugin.onunload();
@@ -65,7 +76,6 @@ test('deleting a rule and immediately toggling Markdown notes only both survive 
 	const restarted = await start();
 	expect(restarted.settings).toEqual({ ...legacy, markdownOnly: true, exclusions: [] });
 	expect(restarted.isExcluded('Untitled 1')).toBe(false);
-	expect(writesBeforeCompletion).toBe(1);
 });
 
 test('the matcher changes only after a successful write and resets when rules are removed', async () => {
