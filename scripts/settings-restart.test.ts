@@ -58,18 +58,18 @@ test('deleting a rule and immediately toggling Markdown notes only both survive 
 	const plugin = await start();
 	const tab = new NameGuardSettingTab(plugin.app, plugin);
 	const write = plugin.saveData;
-	const started = Promise.withResolvers<void>();
-	const pending = Promise.withResolvers<void>();
+	const writtenToDisk = Promise.withResolvers<void>();
+	const allowSaveToComplete = Promise.withResolvers<void>();
 	vi.spyOn(plugin, 'saveData').mockImplementationOnce(async (data) => {
 		await write(data);
-		started.resolve();
-		await pending.promise;
+		writtenToDisk.resolve();
+		await allowSaveToComplete.promise;
 	});
 	const deletion = plugin.saveSettings({ exclusions: [] });
-	await started.promise;
+	await writtenToDisk.promise;
 	// The deletion is on disk, but the first saveData() call is still pending.
 	const toggle = tab.setControlValue('markdownOnly', true);
-	pending.resolve();
+	allowSaveToComplete.resolve();
 	await Promise.all([deletion, toggle]);
 	plugin.onunload();
 
