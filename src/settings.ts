@@ -52,11 +52,9 @@ export class NameGuardSettingTab extends PluginSettingTab {
 			await this.plugin.saveSettings({ exclusions: next });
 		} catch {
 			new Notice(
-				next.length < this.plugin.settings.exclusions.length
-					? 'Could not delete the pattern. It remains in the list.'
-					: 'Could not save the pattern. Your changes are still in the editor.',
+				'Could not save the pattern changes to disk. They are active now but may be lost after restart.',
 			);
-			return false;
+			// The change is already active. Refresh the list and close the editor.
 		} finally {
 			this.savingExclusions = false;
 		}

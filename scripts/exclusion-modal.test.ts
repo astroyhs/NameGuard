@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { ExclusionEditModal } from '../src/exclusions/edit-modal';
+import { NameGuardSettingTab } from '../src/settings';
 
 const ui = vi.hoisted(() => ({
 	draft: { value: '', readOnly: false, focus: vi.fn(), setAttribute: vi.fn() },
@@ -10,7 +11,15 @@ const ui = vi.hoisted(() => ({
 }));
 
 vi.mock('obsidian', () => ({
+	Notice: vi.fn(),
+	PluginSettingTab: class {
+		update() {}
+	},
+	requireApiVersion: () => true,
 	Modal: class {
+		open() {
+			this.onOpen();
+		}
 		contentEl = {
 			createEl: () => ({ createSpan: vi.fn(), createEl: () => ui.draft }),
 			createDiv: ({ cls }) =>
@@ -45,7 +54,40 @@ vi.mock('obsidian', () => ({
 	},
 }));
 
-test('the editor keeps the exact draft on failure and closes only after a successful retry', async () => {
+test('a failed write closes the editor and reopening it rejects the same pattern', async () => {
+	ui.close.mockClear();
+	const plugin = {
+		settings: { exclusions: [] },
+		saveSettings: vi.fn(async ({ exclusions }) => {
+			plugin.settings.exclusions = exclusions;
+			throw new Error('write failed');
+		}),
+	};
+	const tab = new NameGuardSettingTab({}, plugin);
+	const list = tab.getSettingDefinitions().find((item) => item.type === 'list');
+	const button = {
+		setIcon: vi.fn().mockReturnThis(),
+		setTooltip: vi.fn().mockReturnThis(),
+		onClick: vi.fn(),
+	};
+	list.extraButtons[0](button);
+	const [add] = button.onClick.mock.calls[0];
+	add();
+	ui.draft.value = 'Untitled*';
+	ui.events.get('input')();
+	await ui.buttons.get('Save').click();
+	expect(ui.close).toHaveBeenCalledOnce();
+
+	add();
+	ui.draft.value = 'Untitled**';
+	ui.events.get('input')();
+	expect(ui.buttons.get('Save').disabled).toBe(true);
+	await ui.buttons.get('Save').click();
+	expect(plugin.saveSettings).toHaveBeenCalledOnce();
+	expect(plugin.settings.exclusions).toEqual([{ type: 'wildcard', pattern: 'Untitled*' }]);
+});
+
+test('the editor keeps the exact draft when submission is declined', async () => {
 	ui.close.mockClear();
 	const save = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 	const modal = new ExclusionEditModal({}, save, () => []);

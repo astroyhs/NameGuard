@@ -28,9 +28,10 @@ function setupList() {
 	const wildcard = { type: 'wildcard', pattern: 'index', enabled: false };
 	const plugin = {
 		settings: loadNameGuardSettings({ exclusions: [future, wildcard] }),
-		saveSettings: vi.fn(async (settings) => {
+		saveData: vi.fn(async (settings) => JSON.stringify(settings)),
+		saveSettings: vi.fn((settings) => {
 			plugin.settings.exclusions = settings.exclusions;
-			return JSON.stringify(settings);
+			return plugin.saveData(settings);
 		}),
 	};
 	const tab = new NameGuardSettingTab({}, plugin);
@@ -110,37 +111,38 @@ test('unsupported rows are read-only and edits preserve extra fields across save
 	expect(await reload()).toEqual([future]);
 });
 
-test('a pending edit rejects duplicate saves and a failed edit can be retried', async () => {
-	const { render, plugin } = setupList();
-	const original = structuredClone(plugin.settings);
+test('a pending edit blocks duplicate saves and stays visible after a write failure', async () => {
+	const { render, plugin, tab } = setupList();
+	const update = vi.spyOn(tab, 'update');
 	const pending = Promise.withResolvers<void>();
-	plugin.saveSettings.mockReturnValueOnce(pending.promise);
+	plugin.saveData.mockReturnValueOnce(pending.promise);
 	render('index').actions[0]();
 	const [save] = openEditor.mock.calls[0];
 	const draft = { type: 'wildcard', pattern: 'edited' };
 	const first = save(draft);
 	expect(await save(draft)).toBe(false);
 	expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
-	expect(plugin.settings).toEqual(original);
-	pending.reject(new Error('write failed'));
-	expect(await first).toBe(false);
-	expect(plugin.settings).toEqual(original);
-	expect(notice).toHaveBeenCalledWith(expect.stringMatching(/could not save/i));
-	expect(await save(draft)).toBe(true);
 	expect(plugin.settings.exclusions[1].pattern).toBe('edited');
+	pending.reject(new Error('write failed'));
+	expect(await first).toBe(true);
+	expect(update).toHaveBeenCalledOnce();
+	expect(notice).toHaveBeenCalledWith(expect.stringMatching(/could not save/i));
+	expect(render('edited').actions).toHaveLength(2);
 });
 
-test('double deletion submits once and a failed deletion leaves the row available', async () => {
-	const { render, plugin } = setupList();
-	const original = structuredClone(plugin.settings);
-	plugin.saveSettings.mockRejectedValueOnce(new Error('write failed'));
+test('double deletion submits once and the row stays removed after a write failure', async () => {
+	const { render, plugin, tab, future } = setupList();
+	const update = vi.spyOn(tab, 'update');
+	plugin.saveData.mockRejectedValueOnce(new Error('write failed'));
 	const remove = render('index').actions[1];
 	remove();
 	remove();
 	await vi.waitFor(() =>
-		expect(notice).toHaveBeenCalledWith(expect.stringMatching(/could not delete/i)),
+		expect(notice).toHaveBeenCalledWith(expect.stringMatching(/may be lost after restart/i)),
 	);
 	expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
-	expect(plugin.settings).toEqual(original);
-	expect(render('index').actions).toHaveLength(2);
+	expect(update).toHaveBeenCalledOnce();
+	expect(plugin.settings.exclusions).toEqual([future]);
+	const list = tab.getSettingDefinitions().find((item) => item.type === 'list');
+	expect(list.items.map((item) => item.name)).not.toContain('index');
 });
