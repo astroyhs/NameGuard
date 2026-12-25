@@ -45,7 +45,12 @@ wraps the vault methods that all file creation and movement funnel through:
 - `Vault.rename` — used by moving and renaming, including `FileManager.renameFile`, which calls
   `Vault.rename` internally.
 
-Before delegating to the original method, each wrapper asks a small, pure decision function whether
+NameGuard updates the exclusion matcher when settings load and whenever the rules change.
+Changes take effect immediately, before the save finishes.
+If the destination name matches a rule, NameGuard skips the existing-name lookup and lets
+Obsidian handle the operation. Renaming an excluded file to a protected name still runs the check.
+
+For protected names, each wrapper asks a small, pure decision function whether
 the operation would introduce a duplicate name. If it would, the wrapper returns a rejected promise
 (and shows a notice), so the underlying create/rename never runs and the link-update engine has
 nothing to rewrite.

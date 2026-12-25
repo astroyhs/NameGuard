@@ -1,5 +1,6 @@
 import { Plugin } from 'obsidian';
 import { isVersionNewerThanOther } from './changelog';
+import { createExclusionMatcher } from './exclusions/matcher';
 import { installNameGuard } from './name-guard';
 import { ReleaseNotesModal } from './release-notes-modal';
 import { NameGuardSettingTab } from './settings';
@@ -7,6 +8,7 @@ import { loadNameGuardSettings, type NameGuardPluginSettings } from './settings-
 
 export default class NameGuardPlugin extends Plugin {
 	settings!: NameGuardPluginSettings;
+	isExcluded = createExclusionMatcher([]);
 
 	async onload() {
 		await this.loadSettings();
@@ -47,9 +49,14 @@ export default class NameGuardPlugin extends Plugin {
 		this.settings = loadNameGuardSettings(
 			(await this.loadData()) as Partial<NameGuardPluginSettings>,
 		);
+		this.isExcluded = createExclusionMatcher(this.settings.exclusions);
 	}
 
-	async saveSettings() {
-		await this.saveData(this.settings);
+	saveSettings(change?: Pick<NameGuardPluginSettings, 'exclusions'>) {
+		if (change) {
+			this.settings.exclusions = change.exclusions;
+			this.isExcluded = createExclusionMatcher(change.exclusions);
+		}
+		return this.saveData(this.settings);
 	}
 }

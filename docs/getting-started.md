@@ -31,7 +31,7 @@ bun run build
 ## The mental model
 
 Think of a note's name (its file name without the folder and extension) as a unique key. With
-NameGuard enabled and your vault in shortest-link mode:
+NameGuard enabled, no exclusions, and your vault in shortest-link mode:
 
 - Creating `projects/Foobar.md` when `notes/Foobar.md` already exists → **blocked**.
 - Renaming or moving any note **into** the name `Foobar` while `Foobar` exists → **blocked**.

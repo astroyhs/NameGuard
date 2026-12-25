@@ -15,6 +15,8 @@ export interface GuardContext {
 	markdownOnly: boolean;
 	/** Current value of the vault's `newLinkFormat` config. */
 	linkFormat: string;
+	/** Whether the basename matches a saved exclusion rule. */
+	isExcluded: (basename: string) => boolean;
 	/** Whether a file with the given basename already exists in the vault. */
 	basenameExists: (basename: string) => boolean;
 }
@@ -45,11 +47,16 @@ function isGuardablePath(path: string, ctx: GuardContext): boolean {
 	return true;
 }
 
+function checkDuplicate(basename: string, ctx: GuardContext): GuardDecision {
+	if (ctx.isExcluded(basename)) return allow(basename);
+	return { block: ctx.basenameExists(basename), basename };
+}
+
 /** Decide whether creating a file at `path` should be blocked. */
 export function shouldBlockCreate(path: string, ctx: GuardContext): GuardDecision {
 	const basename = basenameOf(path);
 	if (!isGuardablePath(path, ctx)) return allow(basename);
-	return { block: ctx.basenameExists(basename), basename };
+	return checkDuplicate(basename, ctx);
 }
 
 /**
@@ -65,7 +72,7 @@ export function shouldBlockRename(
 	const basename = basenameOf(newPath);
 	if (!isGuardablePath(newPath, ctx)) return allow(basename);
 	if (basename.toLowerCase() === oldBasename.toLowerCase()) return allow(basename);
-	return { block: ctx.basenameExists(basename), basename };
+	return checkDuplicate(basename, ctx);
 }
 
 if (import.meta.vitest) {
@@ -76,6 +83,7 @@ if (import.meta.vitest) {
 		onlyInShortestMode: true,
 		markdownOnly: true,
 		linkFormat: 'shortest',
+		isExcluded: () => false,
 		basenameExists: (b) => b.toLowerCase() === 'foobar',
 		...over,
 	});
