@@ -111,7 +111,7 @@ test('unsupported rows are read-only and edits preserve extra fields across save
 	expect(await reload()).toEqual([future]);
 });
 
-test('a pending edit blocks duplicate saves and stays visible after a write failure', async () => {
+test('an edit refreshes the list immediately and stays visible after a write failure', async () => {
 	const { render, plugin, tab } = setupList();
 	const update = vi.spyOn(tab, 'update');
 	const pending = Promise.withResolvers<void>();
@@ -120,7 +120,7 @@ test('a pending edit blocks duplicate saves and stays visible after a write fail
 	const [save] = openEditor.mock.calls[0];
 	const draft = { type: 'wildcard', pattern: 'edited' };
 	const first = save(draft);
-	expect(await save(draft)).toBe(false);
+	expect(update).toHaveBeenCalledOnce();
 	expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
 	expect(plugin.settings.exclusions[1].pattern).toBe('edited');
 	pending.reject(new Error('write failed'));

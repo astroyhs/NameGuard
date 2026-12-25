@@ -38,7 +38,6 @@ const TOGGLES: ToggleDefinition[] = [
 
 export class NameGuardSettingTab extends PluginSettingTab {
 	plugin: NameGuardPlugin;
-	private savingExclusions = false;
 
 	constructor(app: App, plugin: NameGuardPlugin) {
 		super(app, plugin);
@@ -46,20 +45,17 @@ export class NameGuardSettingTab extends PluginSettingTab {
 	}
 
 	private async saveExclusions(next: StoredExclusionRule[]): Promise<boolean> {
-		if (this.savingExclusions) return false;
-		this.savingExclusions = true;
+		const saving = this.plugin.saveSettings({ exclusions: next });
+		if (requireApiVersion('1.13.0')) this.update();
+		else this.renderLegacySettings();
+
 		try {
-			await this.plugin.saveSettings({ exclusions: next });
+			await saving;
 		} catch {
 			new Notice(
 				'Could not save the pattern changes to disk. They are active now but may be lost after restart.',
 			);
-			// The change is already active. Refresh the list and close the editor.
-		} finally {
-			this.savingExclusions = false;
 		}
-		if (requireApiVersion('1.13.0')) this.update();
-		else this.renderLegacySettings();
 		return true;
 	}
 
@@ -67,7 +63,6 @@ export class NameGuardSettingTab extends PluginSettingTab {
 		return defineExclusionList(
 			this.plugin.settings.exclusions,
 			(index) => {
-				if (this.savingExclusions) return;
 				const current = index === undefined ? undefined : this.plugin.settings.exclusions[index];
 				if (index !== undefined && !current) return;
 				if (current && !isSupportedRule(current)) return;

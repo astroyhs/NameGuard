@@ -13,6 +13,8 @@ vi.mock('obsidian', () => ({
 		addSettingTab() {}
 	},
 	PluginSettingTab: class {
+		update() {}
+
 		constructor(
 			_app: App,
 			readonly plugin: NameGuardPlugin,
@@ -23,6 +25,7 @@ vi.mock('obsidian', () => ({
 			return this.plugin.saveData(this.plugin.settings);
 		}
 	},
+	requireApiVersion: () => true,
 	Modal: class {},
 }));
 vi.mock('../src/name-guard', () => ({ installNameGuard: vi.fn() }));
@@ -49,6 +52,66 @@ async function createVaultSettings(initial: object) {
 }
 
 const legacy = { markdownOnly: false, showReleaseNotes: false, previousRelease: '0.0.5' };
+
+test('deleting two rows while the first save is pending leaves only C after restart', async () => {
+	const exclusions = ['A', 'B', 'C'].map((pattern) => ({ type: 'wildcard', pattern }));
+	const { start } = await createVaultSettings({ ...legacy, exclusions });
+	const plugin = await start();
+	const tab = new NameGuardSettingTab(plugin.app, plugin);
+	const getRows = () => tab.getSettingDefinitions().find((item) => item.type === 'list')!.items;
+	let rows = getRows();
+	vi.spyOn(tab, 'update').mockImplementation(() => {
+		rows = getRows();
+	});
+	const clickDelete = (pattern: string) => {
+		const row = rows.find((item) => item.name === pattern)!;
+		const actions = new Map<string, () => void>();
+		row.render!({
+			nameEl: { addClass: vi.fn() },
+			addExtraButton(configure) {
+				let icon: string;
+				configure({
+					extraSettingsEl: { setAttrs: vi.fn() },
+					setIcon(value: string) {
+						icon = value;
+						return this;
+					},
+					setTooltip: vi.fn().mockReturnThis(),
+					onClick: (click: () => void) => actions.set(icon, click),
+				});
+			},
+		});
+		actions.get('trash-2')!();
+	};
+
+	const write = plugin.saveData;
+	const written = Promise.withResolvers<void>();
+	const release = Promise.withResolvers<void>();
+	const saves = vi.spyOn(plugin, 'saveData').mockImplementationOnce(async (data) => {
+		await write(data);
+		written.resolve();
+		await release.promise;
+	});
+	const expectOnlyC = (instance: NameGuardPlugin) => {
+		expect(instance.settings.exclusions).toEqual([exclusions[2]]);
+		expect(instance.isExcluded('A')).toBe(false);
+		expect(instance.isExcluded('B')).toBe(false);
+		expect(instance.isExcluded('C')).toBe(true);
+	};
+	clickDelete('A');
+	await written.promise;
+	try {
+		clickDelete('B');
+		expect(rows.filter((row) => row.render).map((row) => row.name)).toEqual(['C']);
+		expectOnlyC(plugin);
+	} finally {
+		release.resolve();
+		await Promise.all(saves.mock.results.map(({ value }) => value));
+	}
+	plugin.onunload();
+
+	expectOnlyC(await start());
+});
 
 test('deleting a rule and immediately toggling Markdown notes only both survive restart', async () => {
 	const { start } = await createVaultSettings({

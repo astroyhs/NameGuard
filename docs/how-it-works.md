@@ -45,7 +45,8 @@ wraps the vault methods that all file creation and movement funnel through:
 - `Vault.rename` — used by moving and renaming, including `FileManager.renameFile`, which calls
   `Vault.rename` internally.
 
-NameGuard prepares exclusion patterns when settings load and after a successful save.
+NameGuard updates the exclusion matcher when settings load and whenever the rules change.
+Changes take effect immediately, before the save finishes.
 If the destination name matches a rule, NameGuard skips the existing-name lookup and lets
 Obsidian handle the operation. Renaming an excluded file to a protected name still runs the check.
 
