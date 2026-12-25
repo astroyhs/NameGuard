@@ -1,8 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.6]
 
-- Allow duplicate names with **Settings → NameGuard → Excluded name patterns**. Enter `index` for an exact match or `Untitled*` to match names like `Untitled` and `Untitled 1`. Matching ignores case and the file extension. The list starts empty.
+- Allow duplicate names across folders under **Settings → NameGuard → Excluded name patterns**. Use `README` for an exact match or `Untitled*` to allow both `Untitled` and `Untitled 1`. Matching ignores case and the file extension.
+- The list starts empty, so your existing protection stays in place until you add a rule. Allowing duplicates may cause Obsidian to rewrite links to those files.
 
 ## [0.0.5]
 
