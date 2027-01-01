@@ -16,7 +16,11 @@ Changes under **Settings → NameGuard** take effect immediately.
 
 ## Excluded name patterns
 
-Select **+**, enter a **Pattern**, then select **Save**. Select the pencil to edit a rule.
+Select **+**, enter a **Pattern**, then select **Save** or press **Enter**.
+If you use an input method editor (IME), finish composing your text before saving.
+If you press **Enter** to confirm the text, press **Enter** again to save the pattern.
+
+Select the pencil to edit a rule.
 **Cancel** discards the draft. The trash button deletes a rule immediately without confirmation.
 
 NameGuard checks the destination name against every rule when you create or rename a file.

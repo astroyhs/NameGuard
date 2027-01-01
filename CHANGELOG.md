@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Switch the excluded name pattern editor to native form submission so **Enter** can save a pattern without relying on the deprecated `keyCode` API.
+
 ## [0.0.6]
 
 - Allow duplicate names across folders under **Settings → NameGuard → Excluded name patterns**. Use `README` for an exact match or `Untitled*` to allow both `Untitled` and `Untitled 1`. Matching ignores case and the file extension.

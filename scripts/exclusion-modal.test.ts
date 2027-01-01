@@ -21,6 +21,12 @@ vi.mock('obsidian', () => ({
 			this.onOpen();
 		}
 		contentEl = {
+			createEl: (tag: string) => {
+				expect(tag).toBe('form');
+				return this.form;
+			},
+		};
+		form = {
 			createEl: () => ({ createSpan: vi.fn(), createEl: () => ui.draft }),
 			createDiv: ({ cls }) =>
 				cls === 'name-guard-pattern-error' ? ui.error : { appendText: vi.fn(), createDiv: vi.fn() },
@@ -37,6 +43,12 @@ vi.mock('obsidian', () => ({
 		}
 	},
 	ButtonComponent: class {
+		buttonEl = { type: 'button' };
+		click() {
+			if (this.buttonEl.type === 'submit' && !this.disabled) {
+				ui.events.get('submit')(new Event('submit', { cancelable: true }));
+			}
+		}
 		setButtonText(text: string) {
 			ui.buttons.set(text, this);
 			return this;
@@ -53,6 +65,19 @@ vi.mock('obsidian', () => ({
 		}
 	},
 }));
+
+test('form submission prevents navigation and Cancel does not submit', () => {
+	const save = vi.fn().mockResolvedValue(true);
+	new ExclusionEditModal({}, save, () => []).onOpen();
+	expect(ui.buttons.get('Cancel').buttonEl.type).toBe('button');
+	expect(ui.buttons.get('Save').buttonEl.type).toBe('submit');
+	ui.draft.value = 'Draft*';
+	ui.events.get('input')();
+	const event = new Event('submit', { cancelable: true });
+	ui.events.get('submit')(event);
+	expect(event.defaultPrevented).toBe(true);
+	expect(save).toHaveBeenCalledOnce();
+});
 
 test('a failed write closes the editor and reopening it rejects the same pattern', async () => {
 	ui.close.mockClear();
@@ -76,7 +101,7 @@ test('a failed write closes the editor and reopening it rejects the same pattern
 	ui.draft.value = 'Untitled*';
 	ui.events.get('input')();
 	await ui.buttons.get('Save').click();
-	expect(ui.close).toHaveBeenCalledOnce();
+	await vi.waitFor(() => expect(ui.close).toHaveBeenCalledOnce());
 
 	add();
 	ui.draft.value = 'Untitled**';
