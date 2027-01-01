@@ -70,11 +70,10 @@ async function waitForClose() {
 	await vi.waitFor(() => expect(ui.close).toHaveBeenCalledOnce());
 }
 
-test('form submission prevents navigation and Cancel does not submit', async () => {
+test('submitting the form saves the pattern without navigating', async () => {
 	ui.close.mockClear();
 	const save = vi.fn().mockResolvedValue(true);
 	new ExclusionEditModal({}, save, () => []).onOpen();
-	expect(ui.buttons.get('Cancel').buttonEl.type).toBe('button');
 	expect(ui.buttons.get('Save').buttonEl.type).toBe('submit');
 	ui.draft.value = 'Draft*';
 	ui.events.get('input')();
@@ -83,6 +82,21 @@ test('form submission prevents navigation and Cancel does not submit', async () 
 	expect(event.defaultPrevented).toBe(true);
 	await waitForClose();
 	expect(save).toHaveBeenCalledOnce();
+});
+
+test('Cancel closes the editor without saving a valid draft', () => {
+	ui.close.mockClear();
+	const save = vi.fn();
+	new ExclusionEditModal({}, save, () => []).onOpen();
+	ui.draft.value = 'Draft*';
+	ui.events.get('input')();
+	expect(ui.buttons.get('Save').disabled).toBe(false);
+
+	const cancel = ui.buttons.get('Cancel');
+	expect(cancel.buttonEl.type).toBe('button');
+	cancel.click();
+	expect(ui.close).toHaveBeenCalledOnce();
+	expect(save).not.toHaveBeenCalled();
 });
 
 test('a failed write closes the editor and reopening it rejects the same pattern', async () => {
