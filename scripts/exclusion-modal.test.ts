@@ -43,7 +43,7 @@ vi.mock('obsidian', () => ({
 		}
 	},
 	ButtonComponent: class {
-		buttonEl = { type: 'button' };
+		buttonEl = { type: '' };
 		click() {
 			if (this.buttonEl.type === 'submit' && !this.disabled) {
 				ui.events.get('submit')(new Event('submit', { cancelable: true }));
