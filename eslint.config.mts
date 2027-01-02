@@ -3,7 +3,14 @@ import obsidianmd from 'eslint-plugin-obsidianmd';
 import { parser as tsparser } from 'typescript-eslint';
 
 export default defineConfig([
-	globalIgnores(['node_modules', 'main.js', 'esbuild.config.ts', 'scripts', '*.json']),
+	globalIgnores([
+		'node_modules',
+		'main.js',
+		'esbuild.config.ts',
+		'eslint.config.mts',
+		'vitest.config.mts',
+		'scripts',
+	]),
 	...obsidianmd.configs.recommended,
 	{
 		files: ['**/*.ts'],
@@ -12,7 +19,6 @@ export default defineConfig([
 			parserOptions: { project: './tsconfig.json' },
 		},
 		rules: {
-			'obsidianmd/sample-names': 'off',
 			'obsidianmd/prefer-file-manager-trash-file': 'error',
 		},
 	},
