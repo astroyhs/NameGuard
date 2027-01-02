@@ -20,46 +20,48 @@ export class ExclusionEditModal extends Modal {
 	onOpen(): void {
 		this.events.load();
 		this.setTitle(this.rule ? 'Edit excluded name pattern' : 'Add excluded name pattern');
-		const label = this.contentEl.createEl('label', { cls: 'name-guard-pattern-field' });
+		const form = this.contentEl.createEl('form');
+		const label = form.createEl('label', { cls: 'name-guard-pattern-field' });
 		label.createSpan({ text: 'Pattern' });
 		// Keep the draft in the input until Save. Closing discards it with the modal content.
 		const draft = label.createEl('input', { type: 'text' });
 		draft.value = this.rule?.pattern ?? '';
 		const validate = () => validatePattern(draft.value, this.getRules(), this.rule);
-		const error = this.contentEl.createDiv({
+		const error = form.createDiv({
 			cls: 'name-guard-pattern-error',
 			attr: { id: `name-guard-pattern-error-${++nextErrorId}`, 'aria-live': 'polite' },
 		});
 		draft.setAttribute('aria-describedby', error.id);
 
-		const help = this.contentEl.createDiv({ cls: 'setting-item-description' });
+		const help = form.createDiv({ cls: 'setting-item-description' });
 		help.appendText(
 			'Use * to match zero or more characters. Matching ignores case and the file extension.',
 		);
 		help.createDiv({ text: 'Examples: index, Untitled*, *-draft' });
 
-		const actions = this.contentEl.createDiv({ cls: 'modal-button-container' });
+		const actions = form.createDiv({ cls: 'modal-button-container' });
 		const cancel = new ButtonComponent(actions).setButtonText('Cancel').onClick(() => this.close());
-		const save = new ButtonComponent(actions)
-			.setButtonText('Save')
-			.setCta()
-			.onClick(async () => {
-				const result = updateControls();
-				if (this.saving || 'error' in result) return;
-				this.saving = true;
-				updateControls();
-				let saved = false;
-				try {
-					saved = await this.onSave({ type: 'wildcard', pattern: result.pattern });
-				} finally {
-					this.saving = false;
-					if (!saved) {
-						updateControls();
-						draft.focus();
-					}
+		cancel.buttonEl.type = 'button';
+		const save = new ButtonComponent(actions).setButtonText('Save').setCta();
+		save.buttonEl.type = 'submit';
+
+		const saveDraft = async () => {
+			const result = updateControls();
+			if (this.saving || 'error' in result) return;
+			this.saving = true;
+			updateControls();
+			let saved = false;
+			try {
+				saved = await this.onSave({ type: 'wildcard', pattern: result.pattern });
+			} finally {
+				this.saving = false;
+				if (!saved) {
+					updateControls();
+					draft.focus();
 				}
-				if (saved) this.close();
-			});
+			}
+			if (saved) this.close();
+		};
 		const updateControls = () => {
 			draft.readOnly = this.saving;
 			cancel.setDisabled(this.saving);
@@ -77,12 +79,9 @@ export class ExclusionEditModal extends Modal {
 		};
 		updateControls();
 		this.events.registerDomEvent(draft, 'input', updateControls);
-		this.events.registerDomEvent(draft, 'keydown', (event) => {
-			if (event.key !== 'Enter' || event.isComposing) return;
-			// eslint-disable-next-line @typescript-eslint/no-deprecated -- Some IMEs clear isComposing before the final keydown.
-			if (event.keyCode === 229) return;
+		this.events.registerDomEvent(form, 'submit', (event) => {
 			event.preventDefault();
-			if (!event.repeat) save.buttonEl.click();
+			void saveDraft();
 		});
 
 		draft.focus();

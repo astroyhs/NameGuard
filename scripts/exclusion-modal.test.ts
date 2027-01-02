@@ -21,6 +21,12 @@ vi.mock('obsidian', () => ({
 			this.onOpen();
 		}
 		contentEl = {
+			createEl: (tag: string) => {
+				expect(tag).toBe('form');
+				return this.form;
+			},
+		};
+		form = {
 			createEl: () => ({ createSpan: vi.fn(), createEl: () => ui.draft }),
 			createDiv: ({ cls }) =>
 				cls === 'name-guard-pattern-error' ? ui.error : { appendText: vi.fn(), createDiv: vi.fn() },
@@ -37,6 +43,12 @@ vi.mock('obsidian', () => ({
 		}
 	},
 	ButtonComponent: class {
+		buttonEl = { type: '' };
+		click() {
+			if (this.buttonEl.type === 'submit' && !this.disabled) {
+				ui.events.get('submit')(new Event('submit', { cancelable: true }));
+			}
+		}
 		setButtonText(text: string) {
 			ui.buttons.set(text, this);
 			return this;
@@ -53,6 +65,39 @@ vi.mock('obsidian', () => ({
 		}
 	},
 }));
+
+async function waitForClose() {
+	await vi.waitFor(() => expect(ui.close).toHaveBeenCalledOnce());
+}
+
+test('submitting the form saves the pattern without navigating', async () => {
+	ui.close.mockClear();
+	const save = vi.fn().mockResolvedValue(true);
+	new ExclusionEditModal({}, save, () => []).onOpen();
+	expect(ui.buttons.get('Save').buttonEl.type).toBe('submit');
+	ui.draft.value = 'Draft*';
+	ui.events.get('input')();
+	const event = new Event('submit', { cancelable: true });
+	ui.events.get('submit')(event);
+	expect(event.defaultPrevented).toBe(true);
+	await waitForClose();
+	expect(save).toHaveBeenCalledOnce();
+});
+
+test('Cancel closes the editor without saving a valid draft', () => {
+	ui.close.mockClear();
+	const save = vi.fn();
+	new ExclusionEditModal({}, save, () => []).onOpen();
+	ui.draft.value = 'Draft*';
+	ui.events.get('input')();
+	expect(ui.buttons.get('Save').disabled).toBe(false);
+
+	const cancel = ui.buttons.get('Cancel');
+	expect(cancel.buttonEl.type).toBe('button');
+	cancel.click();
+	expect(ui.close).toHaveBeenCalledOnce();
+	expect(save).not.toHaveBeenCalled();
+});
 
 test('a failed write closes the editor and reopening it rejects the same pattern', async () => {
 	ui.close.mockClear();
@@ -75,21 +120,22 @@ test('a failed write closes the editor and reopening it rejects the same pattern
 	add();
 	ui.draft.value = 'Untitled*';
 	ui.events.get('input')();
-	await ui.buttons.get('Save').click();
-	expect(ui.close).toHaveBeenCalledOnce();
+	ui.buttons.get('Save').click();
+	await waitForClose();
 
 	add();
 	ui.draft.value = 'Untitled**';
 	ui.events.get('input')();
 	expect(ui.buttons.get('Save').disabled).toBe(true);
-	await ui.buttons.get('Save').click();
+	ui.buttons.get('Save').click();
 	expect(plugin.saveSettings).toHaveBeenCalledOnce();
 	expect(plugin.settings.exclusions).toEqual([{ type: 'wildcard', pattern: 'Untitled*' }]);
 });
 
 test('the editor keeps the exact draft when submission is declined', async () => {
 	ui.close.mockClear();
-	const save = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+	const pending = Promise.withResolvers<boolean>();
+	const save = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValueOnce(true);
 	const modal = new ExclusionEditModal({}, save, () => []);
 	modal.onOpen();
 	const submit = ui.buttons.get('Save');
@@ -97,26 +143,27 @@ test('the editor keeps the exact draft when submission is declined', async () =>
 	ui.draft.value = '  Draft*  ';
 	ui.events.get('input')();
 	expect(submit.disabled).toBe(false);
-	const pending = submit.click();
+	submit.click();
 	expect(submit.disabled).toBe(true);
 	expect(cancel.disabled).toBe(true);
 	expect(ui.draft.readOnly).toBe(true);
-	submit.click();
+	ui.events.get('submit')(new Event('submit', { cancelable: true }));
 	modal.close();
 	expect(ui.close).not.toHaveBeenCalled();
-	await pending;
+	pending.resolve(false);
+	await vi.waitFor(() => expect(ui.draft.readOnly).toBe(false));
 	expect(save).toHaveBeenCalledTimes(1);
 	expect(ui.close).not.toHaveBeenCalled();
 	expect(ui.draft.value).toBe('  Draft*  ');
-	expect(ui.draft.readOnly).toBe(false);
 	expect(cancel.disabled).toBe(false);
 	expect(submit.disabled).toBe(false);
-	await submit.click();
+	submit.click();
+	await waitForClose();
 	expect(save).toHaveBeenLastCalledWith({ type: 'wildcard', pattern: 'Draft*' });
-	expect(ui.close).toHaveBeenCalledTimes(1);
 });
 
 test('inline errors clear after correction and only the corrected pattern is saved', async () => {
+	ui.close.mockClear();
 	const rules = [{ type: 'wildcard', pattern: 'index' }];
 	const save = vi.fn().mockResolvedValue(true);
 	new ExclusionEditModal({}, save, () => rules).onOpen();
@@ -133,13 +180,14 @@ test('inline errors clear after correction and only the corrected pattern is sav
 		ui.events.get('input')();
 		expect(ui.error.textContent).toBe(message);
 		expect(submit.disabled).toBe(disabled);
-		if (disabled) await submit.click();
+		if (disabled) submit.click();
 		expect(ui.draft.setAttribute).toHaveBeenLastCalledWith(
 			'aria-invalid',
 			String(Boolean(message)),
 		);
 	}
-	await submit.click();
+	submit.click();
+	await waitForClose();
 	expect(save).toHaveBeenCalledTimes(1);
 	expect(save).toHaveBeenCalledWith({ type: 'wildcard', pattern: 'index*' });
 });
@@ -147,7 +195,7 @@ test('inline errors clear after correction and only the corrected pattern is sav
 test.each([
 	['Untitled*', 'Untitled**'],
 	['A**B***C', ' a*b*c '],
-])('rejects a duplicate of %s with equivalent wildcard runs', async (stored, input) => {
+])('rejects a duplicate of %s with equivalent wildcard runs', (stored, input) => {
 	const save = vi.fn();
 	new ExclusionEditModal({}, save, () => [{ type: 'wildcard', pattern: stored }]).onOpen();
 	ui.draft.value = input;
@@ -155,7 +203,7 @@ test.each([
 	const submit = ui.buttons.get('Save');
 	expect(submit.disabled).toBe(true);
 	expect(ui.error.textContent).toBe('This pattern already exists.');
-	await submit.click();
+	submit.click();
 	expect(save).not.toHaveBeenCalled();
 });
 
@@ -163,6 +211,7 @@ test.each([
 	[undefined, 'Untitled**', 'Untitled*'],
 	['Old**', ' **Draft**A B*** ', '*Draft*A B*'],
 ])('normalizes %s on save without rewriting the draft %s', async (original, input, expected) => {
+	ui.close.mockClear();
 	const current = original ? { type: 'wildcard' as const, pattern: original } : undefined;
 	const save = vi.fn().mockResolvedValue(true);
 	new ExclusionEditModal({}, save, () => (current ? [current] : []), current).onOpen();
@@ -171,12 +220,13 @@ test.each([
 	ui.draft.value = input;
 	ui.events.get('input')();
 	expect(ui.draft.value).toBe(input);
-	await submit.click();
+	submit.click();
+	await waitForClose();
 	expect(save).toHaveBeenCalledWith({ type: 'wildcard', pattern: expected });
 	expect(current?.pattern).toBe(original);
 });
 
-test('Save validates additions on input and rechecks the latest rules on submit', async () => {
+test('Save validates additions on input and rechecks the latest rules on submit', () => {
 	const rules = [{ type: 'wildcard', pattern: ' Index ' }];
 	const save = vi.fn();
 	new ExclusionEditModal({}, save, () => rules).onOpen();
@@ -186,18 +236,19 @@ test('Save validates additions on input and rechecks the latest rules on submit'
 		ui.draft.value = value;
 		ui.events.get('input')();
 		expect(submit.disabled).toBe(true);
-		await submit.click();
+		submit.click();
 	}
 	ui.draft.value = ' * * ';
 	ui.events.get('input')();
 	expect(submit.disabled).toBe(false);
 	rules.push({ type: 'wildcard', pattern: '* *' });
-	await submit.click();
+	submit.click();
 	expect(submit.disabled).toBe(true);
 	expect(save).not.toHaveBeenCalled();
 });
 
 test('editing skips only the current wildcard and preserves case and internal spaces', async () => {
+	ui.close.mockClear();
 	const current = { type: 'wildcard', pattern: 'index' };
 	const rules = [
 		current,
@@ -218,6 +269,7 @@ test('editing skips only the current wildcard and preserves case and internal sp
 		ui.events.get('input')();
 		expect(submit.disabled).toBe(disabled);
 	}
-	await submit.click();
+	submit.click();
+	await waitForClose();
 	expect(save).toHaveBeenCalledWith({ type: 'wildcard', pattern: 'A B' });
 });
