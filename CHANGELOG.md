@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.7]
 
 - Switch the excluded name pattern editor to native form submission so **Enter** can save a pattern without relying on the deprecated `keyCode` API.
 

@@ -1,6 +1,6 @@
 {
 	"name": "name-guard",
-	"version": "0.0.6",
+	"version": "0.0.7",
 	"description": "This is the NameGuard plugin for Obsidian (https://obsidian.md)",
 	"main": "main.js",
 	"type": "module",
